@@ -93,7 +93,8 @@
     .stat-label{font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
 
     /* ── Search ── */
-    .search-wrap{display:flex;justify-content:center;margin:32px 0 28px}
+    .search-container{position:relative;z-index:150;margin:32px 0 28px}
+    .search-wrap{display:flex;justify-content:center}
     .search-box{
       width:100%;max-width:540px;display:flex;align-items:center;gap:12px;
       background:var(--bg-surface);border:1px solid var(--border-dim);
@@ -190,6 +191,66 @@
     .reveal{opacity:0;transform:translateY(24px);transition:opacity 0.6s ease,transform 0.6s ease}
     .reveal.visible{opacity:1;transform:translateY(0)}
 
+    /* ── Suggestion Popup ── */
+    .suggestion-popup{
+      position:absolute;top:auto;left:50%;transform:translateX(-50%);
+      width:100%;max-width:540px;
+      background:rgba(16,24,40,0.98);border:1px solid rgba(52,211,153,0.25);
+      border-radius:14px;box-shadow:0 16px 48px -8px rgba(0,0,0,0.6);
+      z-index:200;margin-top:8px;overflow:hidden;
+      backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+      animation:suggestionSlideIn 0.25s ease;
+    }
+    @keyframes suggestionSlideIn{from{opacity:0;transform:translateX(-50%) translateY(-6px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+    .suggestion-popup-header{
+      padding:10px 18px;font-size:0.72rem;text-transform:uppercase;letter-spacing:1.2px;
+      color:var(--text-muted);border-bottom:1px solid var(--border-dim);font-weight:600;
+    }
+    .suggestion-item{
+      display:block;padding:14px 18px;border-bottom:1px solid var(--border-dim);
+      cursor:pointer;transition:background 0.2s ease;text-decoration:none;
+    }
+    .suggestion-item:last-child{border-bottom:none}
+    .suggestion-item:hover{background:rgba(52,211,153,0.06)}
+    .suggestion-section-badge{
+      display:inline-flex;align-items:center;gap:6px;
+      font-size:0.82rem;font-weight:700;color:var(--accent);font-family:var(--serif);
+    }
+    .suggestion-section-badge .badge-dot{
+      width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0;
+    }
+    .suggestion-title-text{
+      font-size:0.82rem;color:var(--text-secondary);margin-left:4px;font-weight:400;
+    }
+    .suggestion-solution{
+      font-size:0.82rem;color:#94a3b8;margin-top:6px;line-height:1.55;
+      padding-left:12px;border-left:2px solid rgba(52,211,153,0.2);
+    }
+    .suggestion-solution strong{color:var(--accent);font-weight:600;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.5px}
+    .suggestion-tag{
+      display:inline-block;font-size:0.68rem;font-weight:600;color:#60a5fa;
+      background:rgba(96,165,250,0.1);padding:2px 8px;border-radius:4px;
+      margin-top:6px;float:right;
+    }
+    .suggestion-empty{
+      padding:20px 18px;text-align:center;color:var(--text-muted);font-size:0.85rem;
+    }
+    .suggestion-empty i{display:block;font-size:1.4rem;margin-bottom:6px;opacity:0.5}
+
+    /* ── Problem Chips ── */
+    .problem-chips{
+      display:flex;gap:8px;justify-content:center;align-items:center;
+      margin-top:10px;flex-wrap:wrap;font-size:0.78rem;color:var(--text-muted);
+    }
+    .problem-chips button{
+      background:var(--bg-surface);border:1px solid var(--border-dim);
+      color:var(--text-secondary);padding:5px 14px;border-radius:50px;
+      cursor:pointer;font-size:0.76rem;font-family:var(--sans);transition:var(--transition);
+    }
+    .problem-chips button:hover{
+      border-color:var(--accent);color:var(--accent);box-shadow:var(--accent-glow);
+    }
+
     /* ── Mobile ── */
     @media(max-width:600px){
       .hero{padding:50px 0 30px}
@@ -198,6 +259,8 @@
       .card-header{padding:16px 18px}
       .card-body-inner{padding:0 18px 18px}
       .nav-actions .hide-mobile{display:none}
+      .suggestion-popup{max-width:calc(100vw - 48px)}
+      .problem-chips{gap:6px}
     }
   </style>
 </head>
@@ -211,6 +274,7 @@
     <a href="#" class="brand"><i class="bi bi-bank2"></i>Law<span class="acc">Sections</span></a>
     <div class="nav-actions">
       <button class="btn-pill hide-mobile" onclick="location.href='contact.html'">Contact</button>
+      <button class="btn-pill" onclick="location.href='Lawyer.html'" style="border-color:var(--accent);color:var(--accent)"><i class="bi bi-people"></i> Find a Lawyer</button>
       <button class="btn-pill primary" onclick="location.href='Suggestion.html'">Suggest Edits</button>
     </div>
   </div>
@@ -231,11 +295,24 @@
   </section>
 
   <!-- Search -->
-  <div class="search-wrap reveal">
-    <div class="search-box">
-      <i class="bi bi-search"></i>
-      <input type="text" id="searchbar" placeholder="Search by section number, keyword, or offence..." autocomplete="off">
+  <div class="search-container reveal">
+    <div class="search-wrap">
+      <div class="search-box">
+        <i class="bi bi-search"></i>
+        <input type="text" id="searchbar" placeholder="Describe your issue, e.g. 'someone cheated me online'..." autocomplete="off">
+      </div>
     </div>
+    <!-- Quick Problem Chips -->
+    <div class="problem-chips">
+      <span><i class="bi bi-lightbulb"></i> Try:</span>
+      <button onclick="fillSearch('someone cheated me online')">Online Fraud</button>
+      <button onclick="fillSearch('husband not giving maintenance')">Maintenance</button>
+      <button onclick="fillSearch('demanding dowry after marriage')">Dowry</button>
+      <button onclick="fillSearch('someone stole my phone')">Theft</button>
+      <button onclick="fillSearch('sexual assault')">Sexual Offences</button>
+    </div>
+    <!-- Live Solution Suggestions (renders below chips) -->
+    <div id="search-suggestions" class="suggestion-popup" style="display:none"></div>
   </div>
 
   <!-- Filters -->
@@ -341,15 +418,216 @@ function toggleCard(header){
   card.classList.toggle('open');
 }
 
-// ── Search ──
-document.getElementById('searchbar').addEventListener('input',function(){
-  const q=this.value.toLowerCase();
-  document.querySelectorAll('.section-card').forEach(c=>{
-    const tags=(c.dataset.tags||'').toLowerCase();
-    const text=c.textContent.toLowerCase();
-    c.style.display=(text.includes(q)||tags.includes(q))?'':'none';
+// ══════════════════════════════════════════════════
+// ── LEGAL KNOWLEDGE BASE (Problem → Solution Map) ──
+// ══════════════════════════════════════════════════
+const LEGAL_KNOWLEDGE_BASE = [
+  {
+    section: "Section 302 IPC",
+    title: "Punishment for Murder",
+    problems: [
+      "someone killed a person",
+      "intentional killing",
+      "murder happened in my family",
+      "planned killing"
+    ],
+    keywords: ["murder","killed","killing","death","homicide","intentional","dead","life","died","slain"],
+    solution: "File an FIR immediately at the nearest Police Station under Section 302 IPC. Punishment is death penalty or life imprisonment.",
+    link: "section 302.html"
+  },
+  {
+    section: "Section 307 IPC",
+    title: "Attempt to Murder",
+    problems: [
+      "someone tried to kill me",
+      "life threatening physical attack",
+      "attacked with weapon",
+      "stabbed but survived",
+      "shot at me but missed"
+    ],
+    keywords: ["attempt","kill","tried","attack","attacked","life","threat","stabbed","shot","weapon","knife","gun","survive","survived","threatened","dangerous","assault","injure"],
+    solution: "File an urgent FIR under Section 307 IPC for Attempt to Murder. Punishable up to 10 years to life imprisonment.",
+    link: "section 307.html"
+  },
+  {
+    section: "Section 376 IPC",
+    title: "Punishment for Rape",
+    problems: [
+      "sexual assault happened",
+      "raped a woman",
+      "forced sexual intercourse",
+      "molestation and rape"
+    ],
+    keywords: ["rape","raped","sexual","assault","molest","molestation","consent","forced","intercourse","victim","woman","girl","minor","abuse","abused"],
+    solution: "Call Women Helpline 1091 or Police 100 immediately. File FIR under Section 376 IPC. Minimum 10 years rigorous imprisonment up to life.",
+    link: "section 376.html"
+  },
+  {
+    section: "Section 304B IPC",
+    title: "Dowry Death",
+    problems: [
+      "husband and in-laws demanding dowry",
+      "torture for money or gold after marriage",
+      "dowry harassment",
+      "wife died because of dowry demand",
+      "demanding dowry after marriage"
+    ],
+    keywords: ["dowry","husband","inlaws","in-laws","torture","marriage","harassment","demand","gold","bride","married","harass","cruelty","death","burn","burns"],
+    solution: "File a complaint under Section 498A/304B IPC. Contact National Women Helpline 1091. Minimum 7 years imprisonment for dowry death.",
+    link: "section 304b.html"
+  },
+  {
+    section: "Section 420 IPC",
+    title: "Cheating & Fraud",
+    problems: [
+      "someone cheated me online",
+      "stole money by fraud",
+      "fake investment scheme",
+      "cyber crime online scam",
+      "deceived into giving money",
+      "fake job offer scam",
+      "online shopping fraud"
+    ],
+    keywords: ["cheat","cheated","cheating","fraud","scam","scammed","money","fake","deceive","deceived","property","online","cyber","bank","card","upi","payment","investment","loan","swindle","trick","duped"],
+    solution: "File an FIR at Police Station or register at cybercrime.gov.in (Helpline: 1930). Section 420 carries up to 7 years imprisonment.",
+    link: "section 420.html"
+  },
+  {
+    section: "Section 379 IPC",
+    title: "Theft",
+    problems: [
+      "someone stole my phone",
+      "stolen car bike belongings",
+      "someone stole my property",
+      "pickpocket stole wallet",
+      "house robbery theft"
+    ],
+    keywords: ["theft","stolen","stole","thief","mobile","phone","bike","car","property","robbed","robbery","pickpocket","wallet","laptop","bag","burglar","burglary","broke","house"],
+    solution: "Lodge an e-FIR or Police Report immediately. Section 379 IPC carries up to 3 years imprisonment for theft.",
+    link: "section 379.html"
+  },
+  {
+    section: "Section 125 CrPC",
+    title: "Maintenance for Wife, Children & Parents",
+    problems: [
+      "husband not giving monthly expenses",
+      "deserted wife seeking maintenance",
+      "financial support after separation",
+      "elderly parents neglected by children",
+      "husband not giving maintenance",
+      "no money after divorce"
+    ],
+    keywords: ["husband","maintenance","wife","child","children","parents","elderly","neglect","neglected","money","monthly","support","allowance","divorce","separation","alimony","expenses","family","deserted","abandoned"],
+    solution: "File a Maintenance Petition in Family Court under CrPC Section 125 to claim monthly maintenance allowance for wife, children, or parents.",
+    link: "CRPC 125.html"
+  }
+];
+
+// ── Stopwords (common filler words to ignore) ──
+const STOP_WORDS = new Set([
+  "a","an","the","and","or","but","if","because","as","what","which",
+  "this","that","these","those","then","just","so","than","such","both",
+  "about","against","between","into","through","during","before","after",
+  "to","from","up","down","in","out","on","off","over","under","again",
+  "further","here","there","when","where","why","how","all","any","each",
+  "few","more","most","other","some","no","nor","not","only","own","same",
+  "too","very","can","will","should","now","my","me","i","someone","is",
+  "was","are","were","be","been","being","have","has","had","do","does",
+  "did","getting","got","give","giving","want","help","please","issue",
+  "problem","need","know","tell","find","looking","for","it","its","of",
+  "with","at","by","we","you","your","he","she","they","them","his","her"
+]);
+
+// ── Scoring Algorithm ──
+function searchProblemSolutions(rawQuery) {
+  if (!rawQuery || rawQuery.trim().length < 2) return [];
+  const queryLower = rawQuery.toLowerCase();
+  const tokens = queryLower.replace(/[^\w\s]/gi,'').split(/\s+/)
+    .filter(w => w.length > 1 && !STOP_WORDS.has(w));
+  if (tokens.length === 0) return [];
+
+  const results = [];
+  LEGAL_KNOWLEDGE_BASE.forEach(item => {
+    let score = 0;
+
+    // 1. Exact problem phrase match (+25)
+    item.problems.forEach(prob => {
+      if (queryLower.includes(prob) || prob.includes(queryLower)) score += 25;
+    });
+
+    // 2. Keyword matches (+10 exact, +4 partial)
+    tokens.forEach(token => {
+      if (item.keywords.includes(token)) {
+        score += 10;
+      } else {
+        item.keywords.forEach(kw => {
+          if (kw.startsWith(token) || token.startsWith(kw)) score += 4;
+        });
+      }
+    });
+
+    // 3. Section / Title match (+15)
+    tokens.forEach(token => {
+      if (item.section.toLowerCase().includes(token) || item.title.toLowerCase().includes(token)) score += 15;
+    });
+
+    if (score > 0) results.push({ ...item, score });
   });
+
+  return results.sort((a, b) => b.score - a.score);
+}
+
+// ── Live Search UI ──
+const searchInput = document.getElementById('searchbar');
+const suggestionsBox = document.getElementById('search-suggestions');
+
+searchInput.addEventListener('input', function() {
+  const q = this.value;
+
+  // Also keep existing card-filter behavior
+  const qLower = q.toLowerCase();
+  document.querySelectorAll('.section-card').forEach(c => {
+    const tags = (c.dataset.tags || '').toLowerCase();
+    const text = c.textContent.toLowerCase();
+    c.style.display = (text.includes(qLower) || tags.includes(qLower)) ? '' : 'none';
+  });
+
+  // NLP suggestion popup
+  const matches = searchProblemSolutions(q);
+  if (matches.length === 0 || q.trim().length < 2) {
+    suggestionsBox.style.display = 'none';
+    return;
+  }
+
+  let html = '<div class="suggestion-popup-header"><i class="bi bi-lightbulb"></i> Suggested Solutions</div>';
+  matches.slice(0, 4).forEach(item => {
+    html += `<a class="suggestion-item" href="${item.link}">
+      <div>
+        <span class="suggestion-section-badge"><span class="badge-dot"></span>${item.section}</span>
+        <span class="suggestion-title-text">— ${item.title}</span>
+        <span class="suggestion-tag">Solution Available</span>
+      </div>
+      <div class="suggestion-solution">
+        <strong>Recommended:</strong> ${item.solution}
+      </div>
+    </a>`;
+  });
+
+  suggestionsBox.innerHTML = html;
+  suggestionsBox.style.display = 'block';
 });
+
+// Close suggestions when clicking outside
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.search-container')) suggestionsBox.style.display = 'none';
+});
+
+// Fill search from quick-problem chips
+function fillSearch(text) {
+  searchInput.value = text;
+  searchInput.dispatchEvent(new Event('input'));
+  searchInput.focus();
+}
 
 // ── Filters ──
 const filterBtns=document.querySelectorAll('.filter-btn');
@@ -359,13 +637,14 @@ filterBtns.forEach(btn=>{
     filterBtns.forEach(b=>b.classList.remove('active'));
     btn.classList.add('active');
     activeFilter=btn.dataset.filter;
+    searchInput.value = '';
+    suggestionsBox.style.display = 'none';
     document.querySelectorAll('.section-card').forEach(c=>{
       if(activeFilter==='all'){c.style.display='';return}
       c.style.display=(c.dataset.tags||'').includes(activeFilter)?'':'none';
     });
   });
 });
-// Activate "All" by default
 filterBtns[0].classList.add('active');
 
 // ── Scroll Reveal ──
