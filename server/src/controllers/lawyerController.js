@@ -1,48 +1,45 @@
-const lawyerService = require('../services/lawyerService');
-const { catchAsync } = require('../middleware/errorHandler');
+import { asyncHandler } from '../utils/helpers.js';
+import * as lawyerService from '../services/lawyerService.js';
 
-exports.listLawyers = catchAsync(async (req, res) => {
+export const listLawyers = asyncHandler(async (req, res) => {
   const result = await lawyerService.getVerifiedLawyers(req.query);
   res.status(200).json({
-    status: 'success',
+    success: true,
     data: result
   });
 });
 
-exports.getLawyer = catchAsync(async (req, res) => {
+export const getLawyer = asyncHandler(async (req, res) => {
   const lawyer = await lawyerService.getLawyerById(req.params.id);
   res.status(200).json({
-    status: 'success',
+    success: true,
     data: lawyer
   });
 });
 
-exports.registerLawyer = catchAsync(async (req, res) => {
-  // Assuming req.user is set by auth middleware
-  // Assuming req.files is set by multer
-  const profileData = { id: req.user.id };
-  const lawyerData = req.body;
-  
-  const lawyer = await lawyerService.registerLawyer(profileData, lawyerData, req.body.documents, req.files);
-  
+export const registerLawyer = asyncHandler(async (req, res) => {
+  const lawyer = await lawyerService.registerLawyer(req.user.id, req.body, req.files);
   res.status(201).json({
-    status: 'success',
-    data: lawyer
+    success: true,
+    message: 'Lawyer application submitted successfully',
+    data: { lawyer }
   });
 });
 
-exports.updateLawyer = catchAsync(async (req, res) => {
+export const updateLawyer = asyncHandler(async (req, res) => {
   const lawyer = await lawyerService.updateLawyer(req.params.id, req.user.id, req.body);
   res.status(200).json({
-    status: 'success',
-    data: lawyer
+    success: true,
+    message: 'Lawyer profile updated successfully',
+    data: { lawyer }
   });
 });
 
-exports.uploadDocuments = catchAsync(async (req, res) => {
+export const uploadDocuments = asyncHandler(async (req, res) => {
   const docs = await lawyerService.uploadDocuments(req.params.id, req.user.id, req.files);
   res.status(200).json({
-    status: 'success',
-    data: docs
+    success: true,
+    message: 'Documents uploaded successfully',
+    data: { documents: docs }
   });
 });

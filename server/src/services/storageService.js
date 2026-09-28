@@ -1,7 +1,7 @@
-const { supabaseAdmin } = require('../config/supabase');
-const { AppError } = require('../middleware/errorHandler');
+import { supabaseAdmin } from '../config/supabase.js';
+import { AppError } from '../middleware/errorHandler.js';
 
-exports.uploadFile = async (bucket, path, file) => {
+export const uploadFile = async (bucket, path, file) => {
   const { data, error } = await supabaseAdmin
     .storage
     .from(bucket)
@@ -16,7 +16,7 @@ exports.uploadFile = async (bucket, path, file) => {
   return data;
 };
 
-exports.getSignedUrl = async (bucket, path, expiresIn = 3600) => {
+export const getSignedUrl = async (bucket, path, expiresIn = 3600) => {
   const { data, error } = await supabaseAdmin
     .storage
     .from(bucket)
@@ -28,7 +28,7 @@ exports.getSignedUrl = async (bucket, path, expiresIn = 3600) => {
   return data.signedUrl;
 };
 
-exports.deleteFile = async (bucket, path) => {
+export const deleteFile = async (bucket, path) => {
   const { error } = await supabaseAdmin
     .storage
     .from(bucket)

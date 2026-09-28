@@ -1,21 +1,23 @@
-const reviewService = require('../services/reviewService');
-const { catchAsync } = require('../middleware/errorHandler');
+import { asyncHandler } from '../utils/helpers.js';
+import * as reviewService from '../services/reviewService.js';
 
-exports.listLawyerReviews = catchAsync(async (req, res) => {
-  const { lawyerId } = req.params;
+export const getLawyerReviews = asyncHandler(async (req, res) => {
+  const lawyerId = req.params.id;
   const result = await reviewService.getLawyerReviews(lawyerId, req.query);
   res.status(200).json({
-    status: 'success',
+    success: true,
     data: result
   });
 });
 
-exports.createReview = catchAsync(async (req, res) => {
-  const { lawyerId } = req.params;
+export const createReview = asyncHandler(async (req, res) => {
+  const lawyerId = req.params.id;
   const userId = req.user.id;
-  const review = await reviewService.createReview(lawyerId, userId, req.body);
+  const { rating, reviewText, consultationId } = req.body;
+  const review = await reviewService.createReview(lawyerId, userId, { rating, reviewText, consultationId });
   res.status(201).json({
-    status: 'success',
-    data: review
+    success: true,
+    message: 'Review submitted successfully',
+    data: { review }
   });
 });

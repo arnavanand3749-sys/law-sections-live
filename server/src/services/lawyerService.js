@@ -1,8 +1,29 @@
-const { supabaseAdmin } = require('../config/supabase');
-const { AppError } = require('../middleware/errorHandler');
-const storageService = require('./storageService');
+import { supabaseAdmin } from '../config/supabase.js';
+import { AppError } from '../middleware/errorHandler.js';
+import * as storageService from './storageService.js';
 
-exports.getVerifiedLawyers = async ({ page = 1, limit = 10, search, specialization, city, language, minExperience, maxFee, sortBy = 'rating' }) => {
+const mapDocType = (fieldName) => {
+  const map = {
+    enrollmentCert: 'ENROLLMENT_CERTIFICATE',
+    govId: 'GOVERNMENT_ID',
+    photo: 'PHOTO',
+    profilePhoto: 'PHOTO',
+    llbDegree: 'LLB_DEGREE'
+  };
+  return map[fieldName] || 'OTHER';
+};
+
+export const getVerifiedLawyers = async ({
+  page = 1,
+  limit = 10,
+  search,
+  specialization,
+  city,
+  language,
+  minExperience,
+  maxFee,
+  sortBy = 'rating'
+}) => {
   let query = supabaseAdmin
     .from('lawyer_directory')
     .select('*', { count: 'exact' });
@@ -10,7 +31,7 @@ exports.getVerifiedLawyers = async ({ page = 1, limit = 10, search, specializati
   if (search) {
     query = query.or(`full_name.ilike.%${search}%,specialization.ilike.%${search}%,city.ilike.%${search}%,bio.ilike.%${search}%`);
   }
-  
+
   if (specialization) query = query.eq('specialization', specialization);
   if (city) query = query.eq('city', city);
   if (language) query = query.contains('languages', [language]);
@@ -40,43 +61,41 @@ exports.getVerifiedLawyers = async ({ page = 1, limit = 10, search, specializati
   if (error) throw new AppError(error.message, 500);
 
   return {
-    lawyers: data,
-    total: count,
+    lawyers: data || [],
+    total: count || 0,
     page: parseInt(page),
-    totalPages: Math.ceil(count / limit)
+    totalPages: Math.ceil((count || 0) / limit)
   };
 };
 
-exports.getLawyerById = async (id) => {
+export const getLawyerById = async (id) => {
   const { data, error } = await supabaseAdmin
     .from('lawyers')
     .select(`
       *,
       profiles!inner (
-        id, full_name, avatar_url, city, state
+        id, full_name, email, phone, avatar_url
       )
     `)
     .eq('id', id)
-    .eq('verification_status', 'VERIFIED')
     .single();
 
-  if (error || !data) throw new AppError('Lawyer not found or not verified', 404);
+  if (error || !data) throw new AppError('Lawyer not found', 404);
 
-  // Exclude admin notes
+  // Exclude internal admin notes from public view
   delete data.admin_notes;
-  delete data.verification_notes;
 
   return data;
 };
 
-exports.registerLawyer = async (profileData, lawyerData, documents, files) => {
-  // Check if user already has lawyer record
+export const registerLawyer = async (profileId, lawyerData, files = {}) => {
+  // Check if lawyer profile already exists
   const { data: existingLawyer } = await supabaseAdmin
     .from('lawyers')
     .select('id')
-    .eq('profile_id', profileData.id)
+    .eq('profile_id', profileId)
     .single();
-    
+
   if (existingLawyer) {
     throw new AppError('User already has a registered lawyer profile', 400);
   }
@@ -85,14 +104,14 @@ exports.registerLawyer = async (profileData, lawyerData, documents, files) => {
   await supabaseAdmin
     .from('profiles')
     .update({ role: 'LAWYER' })
-    .eq('id', profileData.id);
+    .eq('id', profileId);
 
   // Create lawyer record
   const { data: newLawyer, error: lawyerError } = await supabaseAdmin
     .from('lawyers')
     .insert([{
       ...lawyerData,
-      profile_id: profileData.id,
+      profile_id: profileId,
       verification_status: 'PENDING'
     }])
     .select()
@@ -100,26 +119,31 @@ exports.registerLawyer = async (profileData, lawyerData, documents, files) => {
 
   if (lawyerError) throw new AppError(lawyerError.message, 500);
 
-  // Process documents
-  if (files && files.length > 0) {
-    for (let file of files) {
-      const path = `${newLawyer.id}/${Date.now()}_${file.originalname}`;
-      await storageService.uploadFile('lawyer-documents', path, file);
-      
-      await supabaseAdmin.from('lawyer_documents').insert([{
-        lawyer_id: newLawyer.id,
-        document_type: file.fieldname || 'other',
-        file_path: path,
-        status: 'PENDING'
-      }]);
-    }
+  // Upload documents if any provided
+  const fileList = Array.isArray(files)
+    ? files
+    : Object.values(files).flat().filter(Boolean);
+
+  for (const file of fileList) {
+    const docType = mapDocType(file.fieldname);
+    const path = `${newLawyer.id}/${Date.now()}_${file.originalname}`;
+    await storageService.uploadFile('lawyer-documents', path, file);
+
+    await supabaseAdmin.from('lawyer_documents').insert([{
+      lawyer_id: newLawyer.id,
+      document_type: docType,
+      storage_path: path,
+      file_name: file.originalname,
+      file_size: file.size,
+      mime_type: file.mimetype,
+      verification_status: 'PENDING'
+    }]);
   }
 
   return newLawyer;
 };
 
-exports.updateLawyer = async (lawyerId, profileId, data) => {
-  // Verify ownership
+export const updateLawyer = async (lawyerId, profileId, data) => {
   const { data: lawyer, error: fetchError } = await supabaseAdmin
     .from('lawyers')
     .select('id')
@@ -127,17 +151,16 @@ exports.updateLawyer = async (lawyerId, profileId, data) => {
     .eq('profile_id', profileId)
     .single();
 
-  if (fetchError || !lawyer) throw new AppError('Unauthorized or not found', 403);
+  if (fetchError || !lawyer) throw new AppError('Unauthorized or lawyer not found', 403);
 
-  // Allowed fields
   const allowedFields = [
     'bio', 'education', 'consultation_fee', 'office_details',
     'languages', 'practice_areas', 'consultation_types',
-    'professional_website', 'linkedin_profile', 'availability_schedule'
+    'professional_website', 'linkedin_profile'
   ];
-  
+
   const updateData = {};
-  for (let field of allowedFields) {
+  for (const field of allowedFields) {
     if (data[field] !== undefined) updateData[field] = data[field];
   }
 
@@ -152,7 +175,7 @@ exports.updateLawyer = async (lawyerId, profileId, data) => {
   return updatedLawyer;
 };
 
-exports.uploadDocuments = async (lawyerId, profileId, files) => {
+export const uploadDocuments = async (lawyerId, profileId, files = []) => {
   const { data: lawyer, error: fetchError } = await supabaseAdmin
     .from('lawyers')
     .select('id')
@@ -160,23 +183,31 @@ exports.uploadDocuments = async (lawyerId, profileId, files) => {
     .eq('profile_id', profileId)
     .single();
 
-  if (fetchError || !lawyer) throw new AppError('Unauthorized or not found', 403);
+  if (fetchError || !lawyer) throw new AppError('Unauthorized or lawyer not found', 403);
 
+  const fileList = Array.isArray(files) ? files : Object.values(files).flat().filter(Boolean);
   const uploads = [];
-  if (files && files.length > 0) {
-    for (let file of files) {
-      const path = `${lawyerId}/${Date.now()}_${file.originalname}`;
-      await storageService.uploadFile('lawyer-documents', path, file);
-      
-      const { data: docData } = await supabaseAdmin.from('lawyer_documents').insert([{
+
+  for (const file of fileList) {
+    const docType = mapDocType(file.fieldname);
+    const path = `${lawyerId}/${Date.now()}_${file.originalname}`;
+    await storageService.uploadFile('lawyer-documents', path, file);
+
+    const { data: docData, error: docError } = await supabaseAdmin
+      .from('lawyer_documents')
+      .insert([{
         lawyer_id: lawyerId,
-        document_type: file.fieldname || 'other',
-        file_path: path,
-        status: 'PENDING'
-      }]).select().single();
-      
-      uploads.push(docData);
-    }
+        document_type: docType,
+        storage_path: path,
+        file_name: file.originalname,
+        file_size: file.size,
+        mime_type: file.mimetype,
+        verification_status: 'PENDING'
+      }])
+      .select()
+      .single();
+
+    if (!docError && docData) uploads.push(docData);
   }
 
   return uploads;
