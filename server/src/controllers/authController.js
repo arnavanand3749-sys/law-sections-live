@@ -1,6 +1,13 @@
 import { asyncHandler } from '../utils/helpers.js';
-import { supabaseAdmin } from '../config/supabase.js';
+import { supabaseAdmin, createUserClient } from '../config/supabase.js';
+import { createClient } from '@supabase/supabase-js';
 import { ValidationError, AuthError } from '../middleware/errorHandler.js';
+import { env } from '../config/env.js';
+
+// Create a fresh anon client for signInWithPassword so we never pollute supabaseAdmin
+const getAnonClient = () => createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+  auth: { autoRefreshToken: false, persistSession: false }
+});
 
 export const signup = asyncHandler(async (req, res) => {
   const { fullName, email, password } = req.body;
@@ -8,6 +15,7 @@ export const signup = asyncHandler(async (req, res) => {
     throw new ValidationError('Please provide full name, email, and password');
   }
 
+  // 1. Create auth user via admin API
   const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
     email,
     password,
@@ -20,6 +28,7 @@ export const signup = asyncHandler(async (req, res) => {
 
   const user = authData.user;
 
+  // 2. Insert profile via admin client (bypasses RLS)
   const { data: profileData, error: profileError } = await supabaseAdmin
     .from('profiles')
     .insert({
@@ -32,12 +41,13 @@ export const signup = asyncHandler(async (req, res) => {
     .single();
 
   if (profileError) {
-    // Attempt rollback
     await supabaseAdmin.auth.admin.deleteUser(user.id);
     throw new AuthError(profileError.message);
   }
 
-  const { data: loginData, error: loginError } = await supabaseAdmin.auth.signInWithPassword({
+  // 3. Sign in via a SEPARATE anon client to get a session token
+  const anonClient = getAnonClient();
+  const { data: loginData, error: loginError } = await anonClient.auth.signInWithPassword({
     email,
     password,
   });
@@ -63,7 +73,9 @@ export const login = asyncHandler(async (req, res) => {
     throw new ValidationError('Please provide email and password');
   }
 
-  const { data, error } = await supabaseAdmin.auth.signInWithPassword({
+  // Use a SEPARATE anon client for signInWithPassword
+  const anonClient = getAnonClient();
+  const { data, error } = await anonClient.auth.signInWithPassword({
     email,
     password,
   });
@@ -72,6 +84,7 @@ export const login = asyncHandler(async (req, res) => {
     throw new AuthError('Invalid credentials');
   }
 
+  // Fetch profile using admin client (bypasses RLS)
   const { data: profile, error: profileError } = await supabaseAdmin
     .from('profiles')
     .select('*')
@@ -103,14 +116,14 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   }
 
   await supabaseAdmin.auth.resetPasswordForEmail(email, {
-    redirectTo: `${process.env.CLIENT_URL || 'http://localhost:5173'}/reset-password`,
+    redirectTo: `${env.CLIENT_URL || 'http://localhost:3000'}/reset-password`,
   });
 
   res.status(200).json({ success: true, message: 'Password reset link sent (if email exists)' });
 });
 
 export const getMe = asyncHandler(async (req, res) => {
-  const user = req.user; // Set by auth middleware
+  const user = req.user;
   let data = { ...user };
 
   if (user.role === 'LAWYER') {
