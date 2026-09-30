@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { API_BASE_URL } from '../utils/constants';
 
 const AuthContext = createContext(null);
 
@@ -26,7 +27,7 @@ export function AuthProvider({ children }) {
   // Fetch profile from backend
   const fetchProfile = async (token) => {
     try {
-      const res = await fetch('/api/auth/me', {
+      const res = await fetch(`${API_BASE_URL}/auth/me`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
@@ -93,7 +94,7 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     if (!supabase) throw new Error('Authentication not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in client/.env');
-    const res = await fetch('/api/auth/login', {
+    const res = await fetch(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password })
@@ -113,7 +114,7 @@ export function AuthProvider({ children }) {
 
   const signup = async (fullName, email, password) => {
     if (!supabase) throw new Error('Authentication not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in client/.env');
-    const res = await fetch('/api/auth/signup', {
+    const res = await fetch(`${API_BASE_URL}/auth/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fullName, email, password })
@@ -140,7 +141,7 @@ export function AuthProvider({ children }) {
   };
 
   const resetPassword = async (email) => {
-    const res = await fetch('/api/auth/forgot-password', {
+    const res = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email })

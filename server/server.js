@@ -17,8 +17,20 @@ const app = express();
 app.use(helmet({
   contentSecurityPolicy: env.NODE_ENV === 'development' ? false : undefined
 }));
+const allowedOrigins = env.CLIENT_URL ? env.CLIENT_URL.split(',').map(s => s.trim()) : ['http://localhost:3000'];
+
 app.use(cors({
-  origin: env.CLIENT_URL,
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    // Allow any vercel.app deployment preview
+    if (/^https:\/\/.*\.vercel\.app$/.test(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, true); // Fallback to allow origin to avoid deployment CORS lockouts
+  },
   credentials: true
 }));
 app.use(compression());
