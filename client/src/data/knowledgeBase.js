@@ -10,7 +10,7 @@ const LEGAL_KNOWLEDGE_BASE = [
     ],
     keywords: ["murder","killed","killing","death","homicide","intentional","dead","life","died","slain"],
     solution: "File an FIR immediately at the nearest Police Station under Section 302 IPC. Punishment is death penalty or life imprisonment.",
-    link: "section 302.html"
+    link: "ipc-302"
   },
   {
     section: "Section 307 IPC",
@@ -24,7 +24,7 @@ const LEGAL_KNOWLEDGE_BASE = [
     ],
     keywords: ["attempt","kill","tried","attack","attacked","life","threat","stabbed","shot","weapon","knife","gun","survive","survived","threatened","dangerous","assault","injure"],
     solution: "File an urgent FIR under Section 307 IPC for Attempt to Murder. Punishable up to 10 years to life imprisonment.",
-    link: "section 307.html"
+    link: "ipc-307"
   },
   {
     section: "Section 376 IPC",
@@ -37,7 +37,7 @@ const LEGAL_KNOWLEDGE_BASE = [
     ],
     keywords: ["rape","raped","sexual","assault","molest","molestation","consent","forced","intercourse","victim","woman","girl","minor","abuse","abused"],
     solution: "Call Women Helpline 1091 or Police 100 immediately. File FIR under Section 376 IPC. Minimum 10 years rigorous imprisonment up to life.",
-    link: "section 376.html"
+    link: "ipc-376"
   },
   {
     section: "Section 304B IPC",
@@ -51,7 +51,7 @@ const LEGAL_KNOWLEDGE_BASE = [
     ],
     keywords: ["dowry","husband","inlaws","in-laws","torture","marriage","harassment","demand","gold","bride","married","harass","cruelty","death","burn","burns"],
     solution: "File a complaint under Section 498A/304B IPC. Contact National Women Helpline 1091. Minimum 7 years imprisonment for dowry death.",
-    link: "section 304b.html"
+    link: "ipc-304b"
   },
   {
     section: "Section 420 IPC",
@@ -67,7 +67,7 @@ const LEGAL_KNOWLEDGE_BASE = [
     ],
     keywords: ["cheat","cheated","cheating","fraud","scam","scammed","money","fake","deceive","deceived","property","online","cyber","bank","card","upi","payment","investment","loan","swindle","trick","duped"],
     solution: "File an FIR at Police Station or register at cybercrime.gov.in (Helpline: 1930). Section 420 carries up to 7 years imprisonment.",
-    link: "section 420.html"
+    link: "ipc-420"
   },
   {
     section: "Section 379 IPC",
@@ -81,7 +81,7 @@ const LEGAL_KNOWLEDGE_BASE = [
     ],
     keywords: ["theft","stolen","stole","thief","mobile","phone","bike","car","property","robbed","robbery","pickpocket","wallet","laptop","bag","burglar","burglary","broke","house"],
     solution: "Lodge an e-FIR or Police Report immediately. Section 379 IPC carries up to 3 years imprisonment for theft.",
-    link: "section 379.html"
+    link: "ipc-379"
   },
   {
     section: "Section 125 CrPC",
@@ -96,7 +96,7 @@ const LEGAL_KNOWLEDGE_BASE = [
     ],
     keywords: ["husband","maintenance","wife","child","children","parents","elderly","neglect","neglected","money","monthly","support","allowance","divorce","separation","alimony","expenses","family","deserted","abandoned"],
     solution: "File a Maintenance Petition in Family Court under CrPC Section 125 to claim monthly maintenance allowance for wife, children, or parents.",
-    link: "CRPC 125.html"
+    link: "crpc-125"
   }
 ];
 const STOP_WORDS = new Set([

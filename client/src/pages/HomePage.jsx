@@ -18,7 +18,7 @@ const ALL_CARDS = [
     statute: '"Whoever commits murder shall be punished with death or imprisonment for life, and shall also be liable to fine."',
     sourceLink: 'https://www.indiacode.nic.in/repealedfileopen?rfilename=A1860-45.pdf',
     sourceClass: '',
-    slug: 'section-302-ipc',
+    slug: 'ipc-302',
     readLinkClass: ''
   },
   {
@@ -35,7 +35,7 @@ const ALL_CARDS = [
     statute: '"Whoever does any act with such intention or knowledge... shall be punished with imprisonment... up to ten years..."',
     sourceLink: 'https://www.indiacode.nic.in/repealedfileopen?rfilename=A1860-45.pdf',
     sourceClass: '',
-    slug: 'section-307-ipc',
+    slug: 'ipc-307',
     readLinkClass: ''
   },
   {
@@ -52,7 +52,7 @@ const ALL_CARDS = [
     statute: '"Whoever... commits rape, shall be punished with rigorous imprisonment... for a term which shall not be less than ten years..."',
     sourceLink: 'https://www.indiacode.nic.in/repealedfileopen?rfilename=A1860-45.pdf',
     sourceClass: 'red',
-    slug: 'section-376-ipc',
+    slug: 'ipc-376',
     readLinkClass: 'red'
   },
   {
@@ -69,7 +69,7 @@ const ALL_CARDS = [
     statute: '"Where the death of a woman is caused by burns or bodily injury or occurs otherwise than under normal circumstances within seven years of her marriage..."',
     sourceLink: 'https://www.indiacode.nic.in/repealedfileopen?rfilename=A1860-45.pdf',
     sourceClass: '',
-    slug: 'section-304b-ipc',
+    slug: 'ipc-304b',
     readLinkClass: ''
   },
   {
@@ -86,7 +86,7 @@ const ALL_CARDS = [
     statute: '"Whoever cheats and thereby dishonestly induces the person deceived to deliver any property..."',
     sourceLink: 'https://www.indiacode.nic.in/repealedfileopen?rfilename=A1860-45.pdf',
     sourceClass: '',
-    slug: 'section-420-ipc',
+    slug: 'ipc-420',
     readLinkClass: ''
   },
   {
@@ -103,7 +103,7 @@ const ALL_CARDS = [
     statute: '"If any person... neglects or refuses to maintain... his wife... minor child... or parents..."',
     sourceLink: 'https://www.indiacode.nic.in/handle/123456789/2256?view_type=browse',
     sourceClass: 'blue',
-    slug: 'section-125-crpc',
+    slug: 'crpc-125',
     readLinkClass: 'blue'
   },
   {
@@ -120,7 +120,7 @@ const ALL_CARDS = [
     statute: '"Whoever, intending to take dishonestly any movable property out of the possession of any person without that person\'s consent, moves that property, is said to commit theft."',
     sourceLink: 'https://www.indiacode.nic.in/repealedfileopen?rfilename=A1860-45.pdf',
     sourceClass: '',
-    slug: 'section-379-ipc',
+    slug: 'ipc-379',
     readLinkClass: ''
   }
 ];
@@ -213,7 +213,7 @@ export default function HomePage() {
               <i className="bi bi-lightbulb"></i> Suggested Solutions
             </div>
             {suggestions.slice(0, 4).map((item, idx) => {
-              const baseSlug = item.link.replace('.html', '').toLowerCase().replace(/\s+/g, '-');
+              const baseSlug = item.link;
               return (
                 <Link key={idx} className="suggestion-item" to={`/sections/${baseSlug}`}>
                   <div>
