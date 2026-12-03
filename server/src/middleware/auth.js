@@ -28,6 +28,9 @@ const getAuthUser = async (req) => {
     authUserId: user.id,
     email: profile.email,
     fullName: profile.full_name,
+    full_name: profile.full_name,
+    phone: profile.phone,
+    avatar_url: profile.avatar_url,
     role: profile.role
   };
 };

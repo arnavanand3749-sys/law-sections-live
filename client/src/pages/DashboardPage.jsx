@@ -20,8 +20,8 @@ export default function DashboardPage() {
     try {
       setLoading(true);
       const res = await getConsultations();
-      // Assume res.data is the array or res.data.data
-      setConsultations(res.data?.data || res.data || []);
+      const list = res.data?.data?.consultations ?? res.data?.data ?? res.data ?? [];
+      setConsultations(Array.isArray(list) ? list : []);
     } catch (err) {
       console.error('Error fetching consultations', err);
       setError('Failed to load consultations');
@@ -46,7 +46,7 @@ export default function DashboardPage() {
     try {
       await createReview(reviewData.lawyerId, {
         rating: reviewData.rating,
-        comment: reviewData.comment
+        reviewText: reviewData.comment
       });
       setReviewModalOpen(false);
       setReviewData({ lawyerId: null, rating: 5, comment: '' });
@@ -101,10 +101,10 @@ export default function DashboardPage() {
             <div key={c.id} className="glass-card" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <h3 style={{ color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
-                  {c.lawyer?.name || 'Lawyer'}
+                  {c.lawyer?.profile?.full_name || c.lawyer?.name || 'Lawyer'}
                 </h3>
                 <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem' }}>
-                  {c.type} Consultation - {new Date(c.preferredDate).toLocaleString()}
+                  {c.consultation_type || c.type} Consultation - {new Date(c.scheduled_at || c.created_at).toLocaleString()}
                 </p>
                 <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
                   {renderBadge(c.status)}
@@ -118,7 +118,7 @@ export default function DashboardPage() {
                   </button>
                 )}
                 {c.status === 'COMPLETED' && !c.reviewed && (
-                  <button className="btn-pill primary" onClick={() => openReviewModal(c.lawyerId)}>
+                  <button className="btn-pill primary" onClick={() => openReviewModal(c.lawyer_id || c.lawyerId)}>
                     Leave Review
                   </button>
                 )}
@@ -141,11 +141,13 @@ export default function DashboardPage() {
           <h2 style={{ marginBottom: '1rem' }}>Profile Status</h2>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
             <span>Verification Status:</span>
-            {renderBadge(profile?.verification_status || 'PENDING')}
+            {renderBadge(profile?.lawyer?.verification_status || profile?.verification_status || 'PENDING')}
           </div>
-          <div style={{ marginTop: '1rem' }}>
-            <a href="/profile/edit" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>Edit Profile</a>
-          </div>
+          {profile?.lawyer?.id && (
+            <div style={{ marginTop: '1rem' }}>
+              <a href={`/lawyers/${profile.lawyer.id}`} style={{ color: 'var(--accent)', textDecoration: 'underline' }}>View Public Profile</a>
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'grid', gap: '2rem' }}>
@@ -156,9 +158,9 @@ export default function DashboardPage() {
                 {requested.map(c => (
                   <div key={c.id} className="glass-card" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <h4 style={{ color: 'var(--text-primary)' }}>{c.user?.name || 'Client'}</h4>
-                      <p style={{ fontSize: '0.9rem' }}>{c.type} - {new Date(c.preferredDate).toLocaleString()}</p>
-                      <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>{c.issueDescription}</p>
+                      <h4 style={{ color: 'var(--text-primary)' }}>{c.user?.full_name || c.user?.name || 'Client'}</h4>
+                      <p style={{ fontSize: '0.9rem' }}>{c.consultation_type || c.type} - {new Date(c.scheduled_at || c.created_at).toLocaleString()}</p>
+                      <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>{c.description || c.issueDescription}</p>
                     </div>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
                       <button className="btn-pill danger" onClick={() => handleUpdateStatus(c.id, 'REJECTED')}>Reject</button>
@@ -177,8 +179,8 @@ export default function DashboardPage() {
                 {confirmed.map(c => (
                   <div key={c.id} className="glass-card" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <h4 style={{ color: 'var(--text-primary)' }}>{c.user?.name || 'Client'}</h4>
-                      <p style={{ fontSize: '0.9rem' }}>{c.type} - {new Date(c.preferredDate).toLocaleString()}</p>
+                      <h4 style={{ color: 'var(--text-primary)' }}>{c.user?.full_name || c.user?.name || 'Client'}</h4>
+                      <p style={{ fontSize: '0.9rem' }}>{c.consultation_type || c.type} - {new Date(c.scheduled_at || c.created_at).toLocaleString()}</p>
                     </div>
                     <button className="btn-pill primary" onClick={() => handleUpdateStatus(c.id, 'COMPLETED')}>
                       Mark Complete
@@ -195,8 +197,8 @@ export default function DashboardPage() {
               <div style={{ display: 'grid', gap: '1rem' }}>
                 {completed.map(c => (
                   <div key={c.id} className="glass-card" style={{ padding: '1rem' }}>
-                    <h4 style={{ color: 'var(--text-primary)' }}>{c.user?.name || 'Client'}</h4>
-                    <p style={{ fontSize: '0.9rem' }}>{c.type} - {new Date(c.preferredDate).toLocaleDateString()}</p>
+                    <h4 style={{ color: 'var(--text-primary)' }}>{c.user?.full_name || c.user?.name || 'Client'}</h4>
+                    <p style={{ fontSize: '0.9rem' }}>{c.consultation_type || c.type} - {new Date(c.scheduled_at || c.created_at).toLocaleDateString()}</p>
                   </div>
                 ))}
               </div>

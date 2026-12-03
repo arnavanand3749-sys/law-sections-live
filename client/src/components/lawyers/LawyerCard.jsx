@@ -17,14 +17,14 @@ const LawyerCard = ({ lawyer }) => {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
         <img 
-          src={lawyer.avatar_url || `https://ui-avatars.com/api/?name=${lawyer.full_name}&background=random`} 
+          src={lawyer.profile_photo_url || lawyer.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(lawyer.full_name || 'Lawyer')}&background=random`} 
           alt={lawyer.full_name}
           style={{ width: '64px', height: '64px', borderRadius: '50%', objectFit: 'cover' }}
         />
         <div>
           <h3 style={{ margin: 0, color: 'var(--text-primary)', fontFamily: 'var(--sans)', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
             {lawyer.full_name}
-            {lawyer.verification_status === 'VERIFIED' && (
+            {(lawyer.verification_status === 'VERIFIED' || lawyer.profile_verified || lawyer.enrollment_verified) && (
               <span style={{ color: 'var(--accent)', fontSize: '1rem' }} title="Verified">✓</span>
             )}
           </h3>

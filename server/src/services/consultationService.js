@@ -12,7 +12,7 @@ export const listConsultations = async (userId, role, { page = 1, limit = 20, st
         id,
         specialization,
         profile_photo_url,
-        profile:profiles(full_name, email)
+        profile:profiles!lawyers_profile_id_fkey(full_name, email)
       ),
       user:profiles!consultations_user_id_fkey(full_name, email, phone)
     `, { count: 'exact' });

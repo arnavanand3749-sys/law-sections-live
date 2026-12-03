@@ -26,8 +26,10 @@ export default function ProtectedRoute({ children, roles = [] }) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (roles.length > 0 && profile && !roles.includes(profile.role)) {
-    return <Navigate to="/" replace />;
+  if (roles.length > 0) {
+    if (!profile || !roles.includes(profile.role)) {
+      return <Navigate to="/" replace />;
+    }
   }
 
   return children;

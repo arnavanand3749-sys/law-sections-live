@@ -1,10 +1,15 @@
-import React from 'react';
-import { useParams, Link } from 'react-router-dom';
+import React, { useState } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useLawyer, useLawyerReviews } from '../hooks/useLawyers';
+import { useAuth } from '../context/AuthContext';
 import VerificationBadge from '../components/lawyers/VerificationBadge';
+import BookConsultation from '../components/lawyers/BookConsultation';
 
 const LawyerProfilePage = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const [bookingOpen, setBookingOpen] = useState(false);
   const { lawyer, loading, error } = useLawyer(id);
   const { reviews, loading: reviewsLoading, avgRating } = useLawyerReviews(id);
 
@@ -27,7 +32,7 @@ const LawyerProfilePage = () => {
         {/* Profile Header Card */}
         <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius)', padding: '32px', border: '1px solid var(--border-dim)', marginBottom: '24px', display: 'flex', gap: '32px', flexWrap: 'wrap' }}>
           <img 
-            src={lawyer.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${lawyer.profiles?.full_name}&background=random`} 
+            src={lawyer.profile_photo_url || lawyer.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(lawyer.profiles?.full_name || 'Lawyer')}&background=random`} 
             alt={lawyer.profiles?.full_name}
             style={{ width: '150px', height: '150px', borderRadius: 'var(--radius)', objectFit: 'cover', border: '2px solid var(--border-dim)' }}
           />
@@ -45,9 +50,9 @@ const LawyerProfilePage = () => {
             </div>
             
             <VerificationBadge 
-              identityVerified={lawyer.verification_status === 'VERIFIED'} 
-              enrollmentVerified={lawyer.verification_status === 'VERIFIED'}
-              profileVerified={lawyer.verification_status === 'VERIFIED'}
+              identityVerified={Boolean(lawyer.identity_verified || lawyer.verification_status === 'VERIFIED')} 
+              enrollmentVerified={Boolean(lawyer.enrollment_verified || lawyer.verification_status === 'VERIFIED')}
+              profileVerified={Boolean(lawyer.profile_verified || lawyer.verification_status === 'VERIFIED')}
             />
           </div>
 
@@ -56,9 +61,20 @@ const LawyerProfilePage = () => {
               <div style={{ fontSize: '1.8rem', fontWeight: 'bold', color: 'var(--text-primary)' }}>₹{lawyer.consultation_fee}</div>
               <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>per consultation</div>
             </div>
-            <button style={{
-              padding: '16px', borderRadius: 'var(--radius)', border: 'none', background: 'var(--accent)', color: '#000', fontSize: '1.1rem', fontWeight: 'bold', cursor: 'pointer', transition: 'opacity var(--transition)', boxShadow: 'var(--accent-glow)'
-            }} onMouseEnter={(e) => e.target.style.opacity = 0.9} onMouseLeave={(e) => e.target.style.opacity = 1}>
+            <button
+              onClick={() => {
+                if (!isAuthenticated) {
+                  navigate('/login', { state: { from: { pathname: `/lawyers/${id}` } } });
+                } else {
+                  setBookingOpen(true);
+                }
+              }}
+              style={{
+                padding: '16px', borderRadius: 'var(--radius)', border: 'none', background: 'var(--accent)', color: '#000', fontSize: '1.1rem', fontWeight: 'bold', cursor: 'pointer', transition: 'opacity var(--transition)', boxShadow: 'var(--accent-glow)'
+              }}
+              onMouseEnter={(e) => e.target.style.opacity = 0.9}
+              onMouseLeave={(e) => e.target.style.opacity = 1}
+            >
               Book Consultation
             </button>
           </div>
@@ -92,21 +108,24 @@ const LawyerProfilePage = () => {
                 <div style={{ color: 'var(--text-secondary)' }}>Loading reviews...</div>
               ) : reviews.length > 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  {reviews.map(review => (
-                    <div key={review.id} style={{ background: 'var(--bg-deep)', padding: '20px', borderRadius: 'var(--radius)', border: '1px solid var(--border-dim)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
-                        <img src={review.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${review.profiles?.full_name}&background=random`} alt="" style={{ width: '40px', height: '40px', borderRadius: '50%' }} />
-                        <div>
-                          <div style={{ fontWeight: '600' }}>{review.profiles?.full_name}</div>
-                          <div style={{ color: '#fbbf24', fontSize: '0.9rem' }}>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)}</div>
+                  {reviews.map(review => {
+                    const reviewer = review.user || review.profiles;
+                    return (
+                      <div key={review.id} style={{ background: 'var(--bg-deep)', padding: '20px', borderRadius: 'var(--radius)', border: '1px solid var(--border-dim)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+                          <img src={reviewer?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(reviewer?.full_name || 'User')}&background=random`} alt="" style={{ width: '40px', height: '40px', borderRadius: '50%' }} />
+                          <div>
+                            <div style={{ fontWeight: '600' }}>{reviewer?.full_name || 'Verified Client'}</div>
+                            <div style={{ color: '#fbbf24', fontSize: '0.9rem' }}>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)}</div>
+                          </div>
+                          <div style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                            {new Date(review.created_at).toLocaleDateString()}
+                          </div>
                         </div>
-                        <div style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                          {new Date(review.created_at).toLocaleDateString()}
-                        </div>
+                        <p style={{ color: 'var(--text-secondary)', margin: 0, lineHeight: '1.5' }}>{review.review_text}</p>
                       </div>
-                      <p style={{ color: 'var(--text-secondary)', margin: 0, lineHeight: '1.5' }}>{review.review_text}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div style={{ color: 'var(--text-secondary)' }}>No reviews yet.</div>
@@ -127,7 +146,7 @@ const LawyerProfilePage = () => {
                 
                 <div>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '4px' }}>Location</div>
-                  <div style={{ color: 'var(--text-primary)' }}>{lawyer.profiles?.city}{lawyer.profiles?.state ? `, ${lawyer.profiles.state}` : ''}</div>
+                  <div style={{ color: 'var(--text-primary)' }}>{lawyer.city}{lawyer.state ? `, ${lawyer.state}` : ''}</div>
                 </div>
                 
                 <div>
@@ -173,6 +192,13 @@ const LawyerProfilePage = () => {
         </div>
 
       </div>
+
+      <BookConsultation
+        lawyer={{ id: lawyer.id, name: lawyer.profiles?.full_name }}
+        isOpen={bookingOpen}
+        onClose={() => setBookingOpen(false)}
+        onSuccess={() => setBookingOpen(false)}
+      />
     </div>
   );
 };

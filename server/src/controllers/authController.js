@@ -23,7 +23,7 @@ export const signup = asyncHandler(async (req, res) => {
   });
 
   if (authError) {
-    throw new AuthError(authError.message);
+    throw new ValidationError(authError.message);
   }
 
   const user = authData.user;
@@ -85,14 +85,34 @@ export const login = asyncHandler(async (req, res) => {
   }
 
   // Fetch profile using admin client (bypasses RLS)
-  const { data: profile, error: profileError } = await supabaseAdmin
+  let { data: profile, error: profileError } = await supabaseAdmin
     .from('profiles')
     .select('*')
     .eq('auth_user_id', data.user.id)
-    .single();
+    .maybeSingle();
 
   if (profileError) {
     throw new AuthError('Failed to fetch user profile');
+  }
+
+  // Auto-create profile if auth user exists without a profile row
+  if (!profile) {
+    const fallbackName = data.user.user_metadata?.full_name || email.split('@')[0];
+    const { data: createdProfile, error: createError } = await supabaseAdmin
+      .from('profiles')
+      .insert({
+        auth_user_id: data.user.id,
+        full_name: fallbackName,
+        email: data.user.email || email,
+        role: 'USER'
+      })
+      .select()
+      .single();
+
+    if (createError) {
+      throw new AuthError('Failed to initialize user profile');
+    }
+    profile = createdProfile;
   }
 
   res.status(200).json({
@@ -131,7 +151,7 @@ export const getMe = asyncHandler(async (req, res) => {
       .from('lawyers')
       .select('*')
       .eq('profile_id', user.id)
-      .single();
+      .maybeSingle();
       
     if (lawyerRecord) {
       data.lawyer = lawyerRecord;

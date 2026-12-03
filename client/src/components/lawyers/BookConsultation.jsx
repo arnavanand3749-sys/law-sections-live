@@ -28,14 +28,18 @@ export default function BookConsultation({ lawyer, isOpen, onClose, onSuccess })
     try {
       await createConsultation({
         lawyerId: lawyer.id,
-        ...formData
+        consultationType: formData.type,
+        description: formData.issueDescription,
+        scheduledAt: formData.preferredDate ? new Date(formData.preferredDate).toISOString() : undefined,
+        userPhone: formData.phoneNumber,
+        userEmail: formData.email
       });
       setSuccess(true);
       if (onSuccess) {
         setTimeout(onSuccess, 2000);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to book consultation');
+      setError(err.response?.data?.error || err.response?.data?.message || 'Failed to book consultation');
     } finally {
       setLoading(false);
     }

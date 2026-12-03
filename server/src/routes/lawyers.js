@@ -16,9 +16,12 @@ router.get('/:id', optionalAuth, lawyerController.getLawyer);
 router.post('/register', authenticate, upload.fields([
   { name: 'profilePhoto', maxCount: 1 },
   { name: 'enrollmentCert', maxCount: 1 },
+  { name: 'enrollmentCertificate', maxCount: 1 },
   { name: 'govId', maxCount: 1 },
+  { name: 'idProof', maxCount: 1 },
   { name: 'photo', maxCount: 1 },
-  { name: 'llbDegree', maxCount: 1 }
+  { name: 'llbDegree', maxCount: 1 },
+  { name: 'degree', maxCount: 1 }
 ]), validate(registerLawyer), lawyerController.registerLawyer);
 
 router.patch('/:id', authenticate, validate(updateLawyer), lawyerController.updateLawyer);

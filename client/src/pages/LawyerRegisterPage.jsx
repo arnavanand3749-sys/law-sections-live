@@ -90,7 +90,7 @@ const LawyerRegisterPage = () => {
       
       setStep(6); // Success step
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Registration failed');
+      setError(err.response?.data?.error || err.response?.data?.message || err.message || 'Registration failed');
     } finally {
       setLoading(false);
     }

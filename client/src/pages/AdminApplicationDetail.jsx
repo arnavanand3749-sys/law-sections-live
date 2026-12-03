@@ -106,7 +106,7 @@ const AdminApplicationDetail = () => {
               <div>
                 <h3 style={{ color: 'var(--text-primary)', fontSize: '1.5rem', marginBottom: '0.5rem' }}>{lawyer.profiles?.full_name}</h3>
                 <p style={{ color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>{lawyer.profiles?.email}</p>
-                <p style={{ color: 'var(--text-secondary)' }}>{lawyer.profiles?.phone_number || 'No phone provided'}</p>
+                <p style={{ color: 'var(--text-secondary)' }}>{lawyer.profiles?.phone || lawyer.profiles?.phone_number || 'No phone provided'}</p>
               </div>
             </div>
 
@@ -145,7 +145,7 @@ const AdminApplicationDetail = () => {
                       <FileText size={20} color="var(--accent)" />
                       <div>
                         <div style={{ color: 'var(--text-primary)' }}>{doc.document_type.replace('_', ' ')}</div>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{new Date(doc.created_at).toLocaleDateString()}</div>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{new Date(doc.uploaded_at || doc.created_at).toLocaleDateString()}</div>
                       </div>
                     </div>
                     <button onClick={() => handleViewDoc(doc.id)} className="btn-pill" style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}>

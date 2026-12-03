@@ -17,7 +17,7 @@ export const getDashboardStats = async () => {
       id,
       verification_status,
       created_at,
-      profiles:user_id (
+      profiles!lawyers_profile_id_fkey (
         full_name,
         email
       )
@@ -50,10 +50,10 @@ export const getAllLawyers = async ({ page = 1, limit = 10, status, search, city
       specialization,
       city,
       created_at,
-      profiles:user_id (
+      profiles!lawyers_profile_id_fkey (
         full_name,
         email,
-        phone_number
+        phone
       )
     `, { count: 'exact' });
 
@@ -95,7 +95,7 @@ export const getLawyerDetail = async (lawyerId) => {
     .from('lawyers')
     .select(`
       *,
-      profiles:user_id (*),
+      profiles!lawyers_profile_id_fkey (*),
       lawyer_documents (*)
     `)
     .eq('id', lawyerId)
@@ -106,18 +106,17 @@ export const getLawyerDetail = async (lawyerId) => {
 };
 
 export const verifyLawyer = async (lawyerId, adminId, { identityVerified, enrollmentVerified, profileVerified, adminNotes }) => {
-  const updates = { admin_notes: adminNotes };
-  
-  // if all are verified, we can set status to UNDER_REVIEW automatically if it's currently PENDING
+  const updates = {};
+  if (adminNotes !== undefined) updates.admin_notes = adminNotes;
+  if (identityVerified !== undefined) updates.identity_verified = Boolean(identityVerified);
+  if (enrollmentVerified !== undefined) updates.enrollment_verified = Boolean(enrollmentVerified);
+  if (profileVerified !== undefined) updates.profile_verified = Boolean(profileVerified);
+
   const { data: current } = await supabaseAdmin.from('lawyers').select('verification_status').eq('id', lawyerId).single();
   
   if (current && current.verification_status === 'PENDING') {
     updates.verification_status = 'UNDER_REVIEW';
   }
-
-  // Update specific document verification flags in future or update JSON field if exists, 
-  // but based on instruction it says "Update the verification flags on the lawyers table" 
-  // Let's assume there are such flags or we update admin_notes.
 
   const { data, error } = await supabaseAdmin
     .from('lawyers')
@@ -136,6 +135,9 @@ export const approveLawyer = async (lawyerId, adminId) => {
     .from('lawyers')
     .update({
       verification_status: 'VERIFIED',
+      identity_verified: true,
+      enrollment_verified: true,
+      profile_verified: true,
       approved_by: adminId,
       approved_at: new Date().toISOString()
     })
@@ -149,7 +151,7 @@ export const approveLawyer = async (lawyerId, adminId) => {
   const { error: profileError } = await supabaseAdmin
     .from('profiles')
     .update({ role: 'LAWYER' })
-    .eq('id', lawyer.user_id);
+    .eq('id', lawyer.profile_id);
 
   if (profileError) throw profileError;
 
@@ -189,7 +191,7 @@ export const suspendLawyer = async (lawyerId, adminId, reason) => {
 export const getDocumentSignedUrl = async (lawyerId, docId) => {
   const { data: doc, error: docError } = await supabaseAdmin
     .from('lawyer_documents')
-    .select('file_path')
+    .select('storage_path')
     .eq('id', docId)
     .eq('lawyer_id', lawyerId)
     .single();
@@ -198,8 +200,8 @@ export const getDocumentSignedUrl = async (lawyerId, docId) => {
 
   const { data, error } = await supabaseAdmin
     .storage
-    .from('lawyer_documents')
-    .createSignedUrl(doc.file_path, 60);
+    .from('lawyer-documents')
+    .createSignedUrl(doc.storage_path, 60);
 
   if (error) throw error;
   return data.signedUrl;

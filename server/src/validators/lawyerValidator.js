@@ -9,11 +9,11 @@ export const registerLawyer = [
   body('enrollmentNumber').notEmpty().withMessage('Enrollment number is required'),
   body('specialization').notEmpty().withMessage('Specialization is required'),
   body('experienceYears').isInt({ min: 0, max: 70 }).withMessage('Experience years must be between 0 and 70'),
-  body('consultationFee').isInt({ min: 0 }).withMessage('Consultation fee must be >= 0'),
+  body('consultationFee').optional({ values: 'falsy' }).isInt({ min: 0 }).withMessage('Consultation fee must be >= 0'),
   body('bio').optional().isString().isLength({ max: 2000 }),
   body('education').optional().isString(),
-  body('languages').optional().isArray(),
-  body('practiceAreas').optional().isArray()
+  body('languages').optional().custom(v => Array.isArray(v) || typeof v === 'string'),
+  body('practiceAreas').optional().custom(v => Array.isArray(v) || typeof v === 'string')
 ];
 
 export const updateLawyer = [

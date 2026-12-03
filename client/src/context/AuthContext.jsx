@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../utils/constants';
 
 const AuthContext = createContext(null);
@@ -17,6 +17,24 @@ if (supabaseUrl && supabaseAnonKey) {
   });
 }
 
+const parseJsonSafe = async (res) => {
+  const text = await res.text();
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error(res.ok ? 'Invalid server response' : `Server error (${res.status})`);
+  }
+};
+
+const getErrorMessage = (data, fallback) => {
+  if (data?.error) return data.error;
+  if (data?.message) return data.message;
+  if (Array.isArray(data?.errors) && data.errors.length > 0) {
+    return data.errors.map(({ message }) => message).filter(Boolean).join('. ') || fallback;
+  }
+  return fallback;
+};
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -25,114 +43,177 @@ export function AuthProvider({ children }) {
   const [supabase, setSupabase] = useState(null);
 
   // Fetch profile from backend
-  const fetchProfile = async (token) => {
+  const fetchProfile = useCallback(async (token) => {
+    if (!token) {
+      setProfile(null);
+      return null;
+    }
     try {
       const res = await fetch(`${API_BASE_URL}/auth/me`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
-        const data = await res.json();
-        if (data.success) setProfile(data.data.user);
+        const data = await parseJsonSafe(res);
+        if (data.success && data.data?.user) {
+          setProfile(data.data.user);
+          return data.data.user;
+        }
+      } else if (res.status === 401) {
+        localStorage.removeItem('token');
+        setUser(null);
+        setSession(null);
+        setProfile(null);
       }
     } catch (error) {
       console.warn('Profile fetch failed:', error.message);
-      setProfile(null);
     }
-  };
+    return null;
+  }, []);
 
   useEffect(() => {
     let mounted = true;
+    let subscription = null;
 
-    if (!supabasePromise) {
-      // No Supabase credentials — skip auth, just render the app
-      setLoading(false);
-      return;
-    }
-
-    supabasePromise.then(client => {
-      if (!mounted || !client) {
-        setLoading(false);
-        return;
-      }
-      setSupabase(client);
-
-      client.auth.getSession().then(({ data: { session } }) => {
-        if (!mounted) return;
-        setSession(session);
-        setUser(session?.user || null);
-        if (session?.user) {
-          localStorage.setItem('token', session.access_token);
-          fetchProfile(session.access_token);
-        } else {
-          localStorage.removeItem('token');
-        }
-        setLoading(false);
-      }).catch(() => {
-        if (mounted) setLoading(false);
-      });
-
-      const { data: { subscription } } = client.auth.onAuthStateChange(
-        async (_event, session) => {
-          setSession(session);
-          setUser(session?.user || null);
-          if (session?.user) {
-            localStorage.setItem('token', session.access_token);
-            await fetchProfile(session.access_token);
-          } else {
-            setProfile(null);
-            localStorage.removeItem('token');
+    const initAuth = async () => {
+      try {
+        if (!supabasePromise) {
+          // Fallback: restore session from stored JWT token via backend /auth/me
+          const storedToken = localStorage.getItem('token');
+          if (storedToken) {
+            const userProfile = await fetchProfile(storedToken);
+            if (mounted && userProfile) {
+              setUser(userProfile);
+              setSession({ access_token: storedToken });
+            }
           }
-          setLoading(false);
+          return;
         }
-      );
 
-      return () => subscription.unsubscribe();
-    });
+        const client = await supabasePromise;
+        if (!mounted) return;
 
-    return () => { mounted = false; };
-  }, []);
+        if (!client) {
+          const storedToken = localStorage.getItem('token');
+          if (storedToken) {
+            const userProfile = await fetchProfile(storedToken);
+            if (mounted && userProfile) {
+              setUser(userProfile);
+              setSession({ access_token: storedToken });
+            }
+          }
+          return;
+        }
+
+        setSupabase(client);
+
+        const { data: { session: currentSession } } = await client.auth.getSession();
+        if (!mounted) return;
+
+        if (currentSession?.user) {
+          setSession(currentSession);
+          setUser(currentSession.user);
+          localStorage.setItem('token', currentSession.access_token);
+          await fetchProfile(currentSession.access_token);
+        } else {
+          // Also check if a token was stored without Supabase session
+          const storedToken = localStorage.getItem('token');
+          if (storedToken) {
+            const userProfile = await fetchProfile(storedToken);
+            if (mounted && userProfile) {
+              setUser(userProfile);
+              setSession({ access_token: storedToken });
+            } else {
+              localStorage.removeItem('token');
+            }
+          }
+        }
+
+        const { data: authListener } = client.auth.onAuthStateChange(
+          async (_event, newSession) => {
+            if (!mounted) return;
+            setSession(newSession);
+            setUser(newSession?.user || null);
+            if (newSession?.user) {
+              localStorage.setItem('token', newSession.access_token);
+              await fetchProfile(newSession.access_token);
+            } else {
+              setProfile(null);
+              localStorage.removeItem('token');
+            }
+            setLoading(false);
+          }
+        );
+        subscription = authListener?.subscription || null;
+      } catch (err) {
+        console.warn('Auth initialization error:', err.message);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    initAuth();
+
+    return () => {
+      mounted = false;
+      if (subscription) subscription.unsubscribe();
+    };
+  }, [fetchProfile]);
+
+  const applyAuthSession = async (sess, userProfile) => {
+    if (sess?.access_token) {
+      localStorage.setItem('token', sess.access_token);
+      setSession(sess);
+    }
+    if (userProfile) {
+      setProfile(userProfile);
+      setUser(userProfile);
+    }
+    if (supabase && sess?.access_token && sess?.refresh_token) {
+      await supabase.auth.setSession({
+        access_token: sess.access_token,
+        refresh_token: sess.refresh_token,
+      }).catch((e) => console.warn('Supabase setSession warning:', e.message));
+    }
+  };
 
   const login = async (email, password) => {
-    if (!supabase) throw new Error('Authentication not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in client/.env');
     const res = await fetch(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password })
     });
-    const data = await res.json();
-    if (!data.success) throw new Error(data.error || 'Login failed');
-    const { session: sess, user: userProfile } = data.data;
-    if (sess) {
-      await supabase.auth.setSession({
-        access_token: sess.access_token,
-        refresh_token: sess.refresh_token,
-      });
-      setProfile(userProfile);
+    const data = await parseJsonSafe(res);
+    if (!res.ok || !data.success) {
+      throw new Error(getErrorMessage(data, 'Login failed'));
     }
+    const { session: sess, user: userProfile } = data.data || {};
+    await applyAuthSession(sess, userProfile);
     return data;
   };
 
   const signup = async (fullName, email, password) => {
-    if (!supabase) throw new Error('Authentication not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in client/.env');
     const res = await fetch(`${API_BASE_URL}/auth/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fullName, email, password })
     });
-    const data = await res.json();
-    if (!data.success) throw new Error(data.error || 'Signup failed');
-    const { session: sess, user: userProfile } = data.data;
-    if (sess) {
-      await supabase.auth.setSession({
-        access_token: sess.access_token,
-        refresh_token: sess.refresh_token,
-      });
-      setProfile(userProfile);
+    const data = await parseJsonSafe(res);
+    if (!res.ok || !data.success) {
+      throw new Error(getErrorMessage(data, 'Signup failed'));
     }
+    const { session: sess, user: userProfile } = data.data || {};
+    await applyAuthSession(sess, userProfile);
     return data;
   };
 
   const logout = async () => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      }).catch(() => {});
+    }
     if (supabase) await supabase.auth.signOut().catch(() => {});
     setUser(null);
     setProfile(null);
@@ -146,7 +227,11 @@ export function AuthProvider({ children }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email })
     });
-    return res.json();
+    const data = await parseJsonSafe(res);
+    if (!res.ok || !data.success) {
+      throw new Error(getErrorMessage(data, 'Failed to send reset link'));
+    }
+    return data;
   };
 
   const value = {
@@ -154,13 +239,14 @@ export function AuthProvider({ children }) {
     profile,
     session,
     loading,
-    isAuthenticated: !!user,
+    isAuthenticated: !!(user || profile),
     isAdmin: profile?.role === 'ADMIN',
     isLawyer: profile?.role === 'LAWYER',
     login,
     signup,
     logout,
-    resetPassword
+    resetPassword,
+    refreshProfile: () => fetchProfile(localStorage.getItem('token'))
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

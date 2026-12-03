@@ -5,12 +5,23 @@ import * as storageService from './storageService.js';
 const mapDocType = (fieldName) => {
   const map = {
     enrollmentCert: 'ENROLLMENT_CERTIFICATE',
+    enrollmentCertificate: 'ENROLLMENT_CERTIFICATE',
     govId: 'GOVERNMENT_ID',
+    idProof: 'GOVERNMENT_ID',
     photo: 'PHOTO',
     profilePhoto: 'PHOTO',
-    llbDegree: 'LLB_DEGREE'
+    llbDegree: 'LLB_DEGREE',
+    degree: 'LLB_DEGREE'
   };
   return map[fieldName] || 'OTHER';
+};
+
+const toStringArray = (val, fallback = []) => {
+  if (Array.isArray(val)) return val.map(v => String(v).trim()).filter(Boolean);
+  if (typeof val === 'string' && val.trim()) {
+    return val.split(',').map(v => v.trim()).filter(Boolean);
+  }
+  return fallback;
 };
 
 export const getVerifiedLawyers = async ({
@@ -73,14 +84,15 @@ export const getLawyerById = async (id) => {
     .from('lawyers')
     .select(`
       *,
-      profiles!inner (
+      profiles!lawyers_profile_id_fkey!inner (
         id, full_name, email, phone, avatar_url
       )
     `)
     .eq('id', id)
-    .single();
+    .maybeSingle();
 
-  if (error || !data) throw new AppError('Lawyer not found', 404);
+  if (error) throw new AppError(error.message, 500);
+  if (!data) throw new AppError('Lawyer not found', 404);
 
   // Exclude internal admin notes from public view
   delete data.admin_notes;
@@ -94,26 +106,45 @@ export const registerLawyer = async (profileId, lawyerData, files = {}) => {
     .from('lawyers')
     .select('id')
     .eq('profile_id', profileId)
-    .single();
+    .maybeSingle();
 
   if (existingLawyer) {
     throw new AppError('User already has a registered lawyer profile', 400);
   }
 
-  // Update profile role
+  // Update profile details & role
+  const profileUpdates = { role: 'LAWYER' };
+  if (lawyerData.fullName) profileUpdates.full_name = lawyerData.fullName;
+  if (lawyerData.phone) profileUpdates.phone = lawyerData.phone;
+
   await supabaseAdmin
     .from('profiles')
-    .update({ role: 'LAWYER' })
+    .update(profileUpdates)
     .eq('id', profileId);
+
+  const insertPayload = {
+    profile_id: profileId,
+    city: lawyerData.city,
+    state: lawyerData.state,
+    enrollment_number: lawyerData.enrollmentNumber || lawyerData.enrollment_number,
+    specialization: lawyerData.specialization,
+    practice_areas: toStringArray(lawyerData.practiceAreas ?? lawyerData.practice_areas),
+    experience_years: parseInt(lawyerData.experienceYears ?? lawyerData.experience_years, 10) || 0,
+    languages: toStringArray(lawyerData.languages, ['Hindi', 'English']),
+    consultation_fee: parseInt(lawyerData.consultationFee ?? lawyerData.consultation_fee, 10) || 0,
+    bio: lawyerData.bio || null,
+    education: lawyerData.education || null,
+    office_details: lawyerData.officeAddress || lawyerData.office_details || null,
+    professional_website: lawyerData.websiteUrl || lawyerData.professional_website || null,
+    linkedin_profile: lawyerData.linkedinUrl || lawyerData.linkedin_profile || null,
+    google_business: lawyerData.googleBusinessUrl || lawyerData.google_business || null,
+    verification_status: 'PENDING'
+  };
 
   // Create lawyer record
   const { data: newLawyer, error: lawyerError } = await supabaseAdmin
     .from('lawyers')
-    .insert([{
-      ...lawyerData,
-      profile_id: profileId,
-      verification_status: 'PENDING'
-    }])
+    .insert([insertPayload])
     .select()
     .single();
 

@@ -13,8 +13,8 @@ router.post('/signup', validate([
 ]), authController.signup);
 
 router.post('/login', validate([
-  body('email').isEmail(),
-  body('password').notEmpty()
+  body('email').isEmail().withMessage('Enter a valid email address'),
+  body('password').notEmpty().withMessage('Password is required')
 ]), authController.login);
 
 router.post('/logout', authenticate, authController.logout);
