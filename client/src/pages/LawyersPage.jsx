@@ -21,7 +21,7 @@ const LawyersPage = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg-deep)', color: 'var(--text-primary)', padding: '40px 20px', fontFamily: 'var(--sans)' }}>
+    <div style={{ minHeight: '100vh', background: 'transparent', color: 'var(--text-primary)', padding: '40px 20px', fontFamily: 'var(--sans)' }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         <div style={{ textAlign: 'center', marginBottom: '40px' }}>
           <h1 style={{ fontFamily: 'var(--serif)', fontSize: '3rem', margin: '0 0 16px 0', background: 'linear-gradient(to right, #fff, #999)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>

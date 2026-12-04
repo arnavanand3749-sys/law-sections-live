@@ -22,7 +22,7 @@ const LawyerProfilePage = () => {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg-deep)', color: 'var(--text-primary)', padding: '40px 20px', fontFamily: 'var(--sans)' }}>
+    <div style={{ minHeight: '100vh', background: 'transparent', color: 'var(--text-primary)', padding: '40px 20px', fontFamily: 'var(--sans)' }}>
       <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
         
         <Link to="/lawyers" style={{ color: 'var(--text-secondary)', textDecoration: 'none', display: 'inline-block', marginBottom: '24px', fontSize: '1rem', transition: 'color var(--transition)' }} onMouseEnter={(e) => e.target.style.color = 'var(--text-primary)'} onMouseLeave={(e) => e.target.style.color = 'var(--text-secondary)'}>
