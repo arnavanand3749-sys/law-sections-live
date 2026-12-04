@@ -1,7 +1,31 @@
 import { supabaseAdmin } from '../config/supabase.js';
 import { AppError } from '../middleware/errorHandler.js';
 
+// A fresh Supabase project does not contain application buckets by default.
+// Keep legal documents private and create their bucket with the service role
+// the first time the application needs it.
+const ensuredBuckets = new Set();
+
+const ensureBucket = async (bucket) => {
+  if (ensuredBuckets.has(bucket)) return;
+
+  const { error } = await supabaseAdmin.storage.createBucket(bucket, {
+    public: false,
+    fileSizeLimit: '10MB'
+  });
+
+  // Supabase returns an "already exists" error when another request (or a
+  // previous deployment) has created the bucket. That is the desired state.
+  if (error && !/already exists|duplicate|exists/i.test(error.message || '')) {
+    throw new AppError(`Storage setup failed: ${error.message}`, 500);
+  }
+
+  ensuredBuckets.add(bucket);
+};
+
 export const uploadFile = async (bucket, path, file) => {
+  await ensureBucket(bucket);
+
   const { data, error } = await supabaseAdmin
     .storage
     .from(bucket)
