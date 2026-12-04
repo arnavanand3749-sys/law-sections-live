@@ -112,8 +112,9 @@ export const registerLawyer = async (profileId, lawyerData, files = {}) => {
     throw new AppError('User already has a registered lawyer profile', 400);
   }
 
-  // Update profile details & role
-  const profileUpdates = { role: 'LAWYER' };
+  // Keep applicants as regular users until an administrator verifies the application.
+  // The approval action is the only place that promotes the account to LAWYER.
+  const profileUpdates = {};
   if (lawyerData.fullName) profileUpdates.full_name = lawyerData.fullName;
   if (lawyerData.phone) profileUpdates.phone = lawyerData.phone;
 

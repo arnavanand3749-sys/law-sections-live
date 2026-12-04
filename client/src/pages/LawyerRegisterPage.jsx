@@ -103,8 +103,8 @@ const LawyerRegisterPage = () => {
     <div className="container" style={{ padding: '3rem 1rem' }}>
       {step < 6 && (
         <div style={{ marginBottom: '3rem' }}>
-          <h1 style={{ color: 'var(--text-primary)', textAlign: 'center', marginBottom: '0.5rem' }}>Lawyer Registration</h1>
-          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', marginBottom: '2rem' }}>Join India's premier legal consultation platform</p>
+          <h1 style={{ color: 'var(--text-primary)', textAlign: 'center', marginBottom: '0.5rem' }}>Apply for Lawyer Role</h1>
+          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', marginBottom: '2rem' }}>Submit your details and documents for administrator review. Your public profile is shown only after approval.</p>
           
           <div style={{ display: 'flex', justifyContent: 'space-between', position: 'relative', maxWidth: '600px', margin: '0 auto' }}>
             <div style={{ position: 'absolute', top: '50%', left: '0', right: '0', height: '2px', background: 'var(--border-dim)', zIndex: 0 }}></div>
@@ -326,7 +326,7 @@ const LawyerRegisterPage = () => {
           </div>
           <h2 style={{ color: 'var(--text-primary)', marginBottom: '1rem', fontSize: '2rem' }}>Application Submitted!</h2>
           <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem', maxWidth: '400px', margin: '0 auto 2rem', lineHeight: '1.6' }}>
-            Thank you for registering with LawSections. Our team will review your application and documents. We will get back to you within 3-5 business days via email.
+            Thank you for applying to LawSections. An administrator will review your application and documents. Your lawyer profile will be listed only after approval.
           </p>
           <button className="btn-pill" onClick={() => navigate('/')}>
             Return to Homepage

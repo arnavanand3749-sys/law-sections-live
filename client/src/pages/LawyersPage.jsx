@@ -35,6 +35,14 @@ const LawyersPage = () => {
           </p>
         </div>
 
+        <div className="glass-card" style={{ padding: '1.25rem 1.5rem', marginBottom: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+          <div>
+            <h2 style={{ color: 'var(--text-primary)', fontFamily: 'var(--serif)', fontSize: '1.3rem', marginBottom: '0.3rem' }}>Are you a legal professional?</h2>
+            <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Submit your credentials and documents. An administrator will review your application before your profile is listed.</p>
+          </div>
+          <Link to="/lawyer/register" className="btn-pill primary">Apply for Lawyer Role</Link>
+        </div>
+
         <LawyerFilters filters={filters} onChange={handleFilterChange} onClear={clearFilters} />
 
         <div style={{ marginTop: '40px' }}>

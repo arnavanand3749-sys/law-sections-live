@@ -31,6 +31,7 @@ export default function Navbar() {
         <div style={{ display: 'flex', gap: '2rem', alignItems: 'center' }} className="desktop-nav">
           <NavLink to="/" style={({isActive}) => ({ color: isActive ? 'var(--accent)' : 'var(--text-primary)' })}>Home</NavLink>
           <NavLink to="/lawyers" style={({isActive}) => ({ color: isActive ? 'var(--accent)' : 'var(--text-primary)' })}>Find a Lawyer</NavLink>
+          <NavLink to="/lawyer/register" style={({isActive}) => ({ color: isActive ? 'var(--accent)' : 'var(--text-primary)' })}>Join as Lawyer</NavLink>
           <NavLink to="/contact" style={({isActive}) => ({ color: isActive ? 'var(--accent)' : 'var(--text-primary)' })}>Contact</NavLink>
           {isAdmin && (
             <NavLink to="/admin" style={({isActive}) => ({ color: isActive ? 'var(--accent)' : 'var(--text-primary)' })}>Admin</NavLink>
@@ -86,6 +87,7 @@ export default function Navbar() {
         <div className="glass-card" style={{ position: 'absolute', top: '70px', left: 0, right: 0, padding: '1rem', display: 'flex', flexDirection: 'column', gap: '1rem', borderTop: 'none', borderRadius: '0 0 var(--radius) var(--radius)' }}>
           <NavLink to="/" onClick={() => setIsOpen(false)} style={{ color: 'var(--text-primary)' }}>Home</NavLink>
           <NavLink to="/lawyers" onClick={() => setIsOpen(false)} style={{ color: 'var(--text-primary)' }}>Find a Lawyer</NavLink>
+          <NavLink to="/lawyer/register" onClick={() => setIsOpen(false)} style={{ color: 'var(--text-primary)' }}>Join as Lawyer</NavLink>
           <NavLink to="/contact" onClick={() => setIsOpen(false)} style={{ color: 'var(--text-primary)' }}>Contact</NavLink>
           {isAdmin && (
             <NavLink to="/admin" onClick={() => setIsOpen(false)} style={{ color: 'var(--text-primary)' }}>Admin</NavLink>

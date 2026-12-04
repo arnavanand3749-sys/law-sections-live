@@ -221,8 +221,7 @@ export const createLawyerForExistingUser = async (adminId, lawyerData) => {
   const { error: profileUpdateError } = await supabaseAdmin
     .from('profiles')
     .update({
-      full_name: lawyerData.fullName?.trim() || profile.full_name,
-      role: 'LAWYER'
+      full_name: lawyerData.fullName?.trim() || profile.full_name
     })
     .eq('id', profile.id);
   if (profileUpdateError) throw profileUpdateError;
