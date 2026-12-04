@@ -24,6 +24,12 @@ export default function BookConsultation({ lawyer, isOpen, onClose, onSuccess })
     e.preventDefault();
     setLoading(true);
     setError('');
+
+    if (lawyer?.isDemo) {
+      setSuccess(true);
+      setLoading(false);
+      return;
+    }
     
     try {
       await createConsultation({
@@ -52,7 +58,7 @@ export default function BookConsultation({ lawyer, isOpen, onClose, onSuccess })
         
         {success ? (
           <div className="success-state" style={{ color: 'var(--accent)', marginTop: '2rem' }}>
-            <p>Consultation request sent! The lawyer will review your request.</p>
+            <p>{lawyer?.isDemo ? 'Demo booking saved for showcase purposes. No real consultation has been created.' : 'Consultation request sent! The lawyer will review your request.'}</p>
             <button className="btn-pill" onClick={onClose} style={{ marginTop: '1rem' }}>Close</button>
           </div>
         ) : (

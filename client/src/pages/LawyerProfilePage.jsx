@@ -195,7 +195,7 @@ const LawyerProfilePage = () => {
       </div>
 
       <BookConsultation
-        lawyer={{ id: lawyer.id, name: lawyer.profiles?.full_name }}
+        lawyer={{ id: lawyer.id, name: lawyer.profiles?.full_name, isDemo: lawyer.isDemo }}
         isOpen={bookingOpen}
         onClose={() => setBookingOpen(false)}
         onSuccess={() => setBookingOpen(false)}
