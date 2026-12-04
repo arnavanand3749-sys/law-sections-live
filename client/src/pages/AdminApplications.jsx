@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getAdminLawyers } from '../services/adminService';
-import { Search, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react';
 
 const AdminApplications = () => {
   const [applications, setApplications] = useState([]);
@@ -37,7 +37,10 @@ const AdminApplications = () => {
 
   return (
     <div className="container-wide" style={{ padding: '2rem 1rem' }}>
-      <h1 style={{ color: 'var(--text-primary)', marginBottom: '2rem' }}>Lawyer Applications</h1>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
+        <div><h1 style={{ color: 'var(--text-primary)', marginBottom: '0.35rem' }}>Lawyer Management</h1><p style={{ color: 'var(--text-secondary)' }}>Review applications, control directory status, and manage lawyer records.</p></div>
+        <Link to="/admin/lawyers/add" className="btn-pill primary"><UserPlus size={18} /> Add Lawyer</Link>
+      </div>
 
       <div className="glass-card" style={{ padding: '1.5rem', marginBottom: '2rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.5rem' }}>

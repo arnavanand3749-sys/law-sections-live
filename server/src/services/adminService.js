@@ -1,4 +1,11 @@
 import { supabaseAdmin } from '../config/supabase.js';
+import { AppError } from '../middleware/errorHandler.js';
+
+const toStringArray = (value, fallback = []) => {
+  if (Array.isArray(value)) return value.map((item) => String(item).trim()).filter(Boolean);
+  if (typeof value === 'string') return value.split(',').map((item) => item.trim()).filter(Boolean);
+  return fallback;
+};
 
 export const getDashboardStats = async () => {
   // Query the admin_dashboard_stats view
@@ -185,6 +192,88 @@ export const suspendLawyer = async (lawyerId, adminId, reason) => {
     .single();
 
   if (error) throw error;
+  return data;
+};
+
+export const createLawyerForExistingUser = async (adminId, lawyerData) => {
+  const requiredFields = ['email', 'city', 'state', 'enrollmentNumber', 'specialization'];
+  const missingField = requiredFields.find((field) => !String(lawyerData[field] || '').trim());
+  if (missingField) throw new AppError('Please complete all required lawyer details', 400);
+
+  const email = lawyerData.email.trim().toLowerCase();
+  const { data: profile, error: profileError } = await supabaseAdmin
+    .from('profiles')
+    .select('id, full_name')
+    .eq('email', email)
+    .maybeSingle();
+
+  if (profileError) throw profileError;
+  if (!profile) throw new AppError('No registered user exists with that email address', 404);
+
+  const { data: existingLawyer, error: existingError } = await supabaseAdmin
+    .from('lawyers')
+    .select('id')
+    .eq('profile_id', profile.id)
+    .maybeSingle();
+  if (existingError) throw existingError;
+  if (existingLawyer) throw new AppError('This user already has a lawyer profile', 409);
+
+  const { error: profileUpdateError } = await supabaseAdmin
+    .from('profiles')
+    .update({
+      full_name: lawyerData.fullName?.trim() || profile.full_name,
+      role: 'LAWYER'
+    })
+    .eq('id', profile.id);
+  if (profileUpdateError) throw profileUpdateError;
+
+  const { data, error } = await supabaseAdmin
+    .from('lawyers')
+    .insert({
+      profile_id: profile.id,
+      city: lawyerData.city.trim(),
+      state: lawyerData.state.trim(),
+      enrollment_number: lawyerData.enrollmentNumber.trim(),
+      specialization: lawyerData.specialization.trim(),
+      practice_areas: toStringArray(lawyerData.practiceAreas),
+      experience_years: Number(lawyerData.experienceYears) || 0,
+      languages: toStringArray(lawyerData.languages, ['Hindi', 'English']),
+      consultation_fee: Number(lawyerData.consultationFee) || 0,
+      consultation_types: toStringArray(lawyerData.consultationTypes, ['In-Person', 'Phone', 'Video']),
+      bio: lawyerData.bio?.trim() || null,
+      education: lawyerData.education?.trim() || null,
+      office_details: lawyerData.officeDetails?.trim() || null,
+      verification_status: 'PENDING',
+      admin_notes: `Created by administrator ${adminId}`
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+};
+
+export const archiveLawyer = async (lawyerId, adminId, reason) => {
+  const { data: lawyer, error: lookupError } = await supabaseAdmin
+    .from('lawyers')
+    .select('profile_id')
+    .eq('id', lawyerId)
+    .single();
+  if (lookupError) throw lookupError;
+
+  const archivedNote = `Archived by administrator ${adminId}${reason ? `: ${reason.trim()}` : ''}`;
+  const { data, error } = await supabaseAdmin
+    .from('lawyers')
+    .update({ verification_status: 'SUSPENDED', admin_notes: archivedNote })
+    .eq('id', lawyerId)
+    .select()
+    .single();
+  if (error) throw error;
+
+  const { error: profileError } = await supabaseAdmin
+    .from('profiles')
+    .update({ role: 'USER' })
+    .eq('id', lawyer.profile_id);
+  if (profileError) throw profileError;
   return data;
 };
 

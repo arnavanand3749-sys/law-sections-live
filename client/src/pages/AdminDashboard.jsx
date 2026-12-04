@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getDashboard } from '../services/adminService';
-import { Users, Briefcase, FileText, CheckCircle, XCircle, MessageSquare, ChevronRight } from 'lucide-react';
+import { Users, Briefcase, FileText, CheckCircle, XCircle, MessageSquare, ChevronRight, UserPlus } from 'lucide-react';
 
 const AdminDashboard = () => {
   const [data, setData] = useState(null);
@@ -61,8 +61,14 @@ const AdminDashboard = () => {
         <h1 style={{ color: 'var(--text-primary)' }}>Admin Dashboard</h1>
         <div style={{ display: 'flex', gap: '1rem' }}>
           <Link to="/admin/analytics" className="btn-pill">View Analytics</Link>
+          <Link to="/admin/lawyers/add" className="btn-pill"><UserPlus size={17} /> Add Lawyer</Link>
           <Link to="/admin/applications" className="btn-pill primary">View All Applications</Link>
         </div>
+      </div>
+
+      <div className="glass-card" style={{ padding: '1.25rem 1.5rem', marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+        <div><h2 style={{ color: 'var(--text-primary)', fontSize: '1.15rem', marginBottom: '0.35rem' }}>Lawyer management</h2><p style={{ color: 'var(--text-secondary)' }}>Create pending profiles, review documents, approve public listings, or archive a listing safely.</p></div>
+        <Link to="/admin/applications" className="btn-pill">Manage lawyers <ChevronRight size={16} /></Link>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem', marginBottom: '3rem' }}>

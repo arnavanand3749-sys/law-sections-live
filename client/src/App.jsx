@@ -17,6 +17,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import AdminApplications from './pages/AdminApplications';
 import AdminApplicationDetail from './pages/AdminApplicationDetail';
 import AdminAnalytics from './pages/AdminAnalytics';
+import AdminAddLawyer from './pages/AdminAddLawyer';
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/suggest" element={<SuggestionPage />} />
           <Route path="/admin" element={<ProtectedRoute roles={['ADMIN']}><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/applications" element={<ProtectedRoute roles={['ADMIN']}><AdminApplications /></ProtectedRoute>} />
+          <Route path="/admin/lawyers/add" element={<ProtectedRoute roles={['ADMIN']}><AdminAddLawyer /></ProtectedRoute>} />
           <Route path="/admin/applications/:id" element={<ProtectedRoute roles={['ADMIN']}><AdminApplicationDetail /></ProtectedRoute>} />
           <Route path="/admin/analytics" element={<ProtectedRoute roles={['ADMIN']}><AdminAnalytics /></ProtectedRoute>} />
         </Routes>

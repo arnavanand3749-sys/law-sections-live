@@ -10,6 +10,11 @@ export const getAdminLawyers = async (params) => {
   return response.data.data;
 };
 
+export const createAdminLawyer = async (data) => {
+  const response = await api.post('/admin/lawyers', data);
+  return response.data.data;
+};
+
 export const getAdminLawyerDetail = async (id) => {
   const response = await api.get(`/admin/lawyers/${id}`);
   return response.data.data;
@@ -32,6 +37,11 @@ export const rejectLawyer = async (id, reason) => {
 
 export const suspendLawyer = async (id, reason) => {
   const response = await api.patch(`/admin/lawyers/${id}/suspend`, { reason });
+  return response.data.data;
+};
+
+export const archiveLawyer = async (id, reason) => {
+  const response = await api.patch(`/admin/lawyers/${id}/archive`, { reason });
   return response.data.data;
 };
 

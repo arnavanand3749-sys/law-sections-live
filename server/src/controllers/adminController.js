@@ -37,6 +37,16 @@ export const suspendLawyer = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data, message: 'Lawyer suspended' });
 });
 
+export const createLawyer = asyncHandler(async (req, res) => {
+  const data = await adminService.createLawyerForExistingUser(req.user.id, req.body);
+  res.status(201).json({ success: true, data, message: 'Lawyer profile created and queued for review' });
+});
+
+export const archiveLawyer = asyncHandler(async (req, res) => {
+  const data = await adminService.archiveLawyer(req.params.id, req.user.id, req.body.reason);
+  res.status(200).json({ success: true, data, message: 'Lawyer removed from the public directory' });
+});
+
 export const getDocumentUrl = asyncHandler(async (req, res) => {
   const url = await adminService.getDocumentSignedUrl(req.params.id, req.params.docId);
   res.status(200).json({ success: true, data: { url } });

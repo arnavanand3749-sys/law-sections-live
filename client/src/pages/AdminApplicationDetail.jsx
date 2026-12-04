@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { getAdminLawyerDetail, verifyLawyer, approveLawyer, rejectLawyer, suspendLawyer, getDocumentUrl } from '../services/adminService';
-import { ArrowLeft, Check, X, AlertCircle, FileText, ExternalLink } from 'lucide-react';
+import { getAdminLawyerDetail, verifyLawyer, approveLawyer, rejectLawyer, suspendLawyer, archiveLawyer, getDocumentUrl } from '../services/adminService';
+import { ArrowLeft, Check, X, AlertCircle, FileText, ExternalLink, Archive } from 'lucide-react';
 
 const AdminApplicationDetail = () => {
   const { id } = useParams();
@@ -57,6 +57,7 @@ const AdminApplicationDetail = () => {
       if (action === 'approve') await approveLawyer(id);
       if (action === 'reject') await rejectLawyer(id, reason);
       if (action === 'suspend') await suspendLawyer(id, reason);
+      if (action === 'archive') await archiveLawyer(id, reason);
       
       setModal(null);
       setReason('');
@@ -217,6 +218,11 @@ const AdminApplicationDetail = () => {
                   <AlertCircle size={18} /> Suspend Lawyer
                 </button>
               )}
+              {lawyer.verification_status !== 'SUSPENDED' && (
+                <button className="btn-pill danger" onClick={() => setModal('archive')} style={{ width: '100%', justifyContent: 'center' }}>
+                  <Archive size={18} /> Remove from public directory
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -227,7 +233,7 @@ const AdminApplicationDetail = () => {
           <div className="glass-card modal-content" onClick={e => e.stopPropagation()}>
             <h2 style={{ color: 'var(--text-primary)', marginBottom: '1.5rem', textTransform: 'capitalize' }}>{modal} Lawyer</h2>
             
-            {(modal === 'reject' || modal === 'suspend') && (
+            {(modal === 'reject' || modal === 'suspend' || modal === 'archive') && (
               <div className="form-group">
                 <label>Reason (Required)</label>
                 <textarea 
@@ -244,11 +250,14 @@ const AdminApplicationDetail = () => {
                 Are you sure you want to approve {lawyer.profiles?.full_name}? This will grant them access to the lawyer dashboard and list them publicly.
               </p>
             )}
+            {modal === 'archive' && (
+              <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>This removes the lawyer from the public directory and changes their account back to a regular user. Their application record stays available for admin audit.</p>
+            )}
 
             <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end', marginTop: '2rem' }}>
               <button className="btn-pill" onClick={() => setModal(null)}>Cancel</button>
               <button 
-                className={`btn-pill ${modal === 'reject' ? 'danger' : 'primary'}`} 
+                className={`btn-pill ${modal === 'reject' || modal === 'archive' ? 'danger' : 'primary'}`}
                 onClick={() => handleAction(modal)}
                 disabled={actionLoading || ((modal === 'reject' || modal === 'suspend') && !reason.trim())}
               >
