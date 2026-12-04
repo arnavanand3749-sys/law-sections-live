@@ -88,6 +88,14 @@ export default function DashboardPage() {
 
   const renderUserDashboard = () => (
     <div style={{ marginTop: '2rem' }}>
+      {profile?.lawyer && profile.role !== 'LAWYER' && (
+        <div className="glass-card" style={{ padding: '1.25rem', marginBottom: '1.5rem', borderLeft: '4px solid var(--accent)' }}>
+          <h2 style={{ color: 'var(--text-primary)', marginBottom: '0.5rem' }}>Lawyer application {profile.lawyer.verification_status?.toLowerCase().replace('_', ' ') || 'pending'}</h2>
+          <p style={{ color: 'var(--text-secondary)', margin: 0 }}>
+            Your application is being reviewed. You will get the lawyer dashboard and incoming-request controls after an administrator approves it.
+          </p>
+        </div>
+      )}
       <h2>My Consultations</h2>
       {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
       

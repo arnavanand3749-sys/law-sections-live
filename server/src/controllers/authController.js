@@ -146,16 +146,16 @@ export const getMe = asyncHandler(async (req, res) => {
   const user = req.user;
   let data = { ...user };
 
-  if (user.role === 'LAWYER') {
-    const { data: lawyerRecord } = await supabaseAdmin
-      .from('lawyers')
-      .select('*')
-      .eq('profile_id', user.id)
-      .maybeSingle();
-      
-    if (lawyerRecord) {
-      data.lawyer = lawyerRecord;
-    }
+  // Include the applicant's own lawyer record even before approval. This lets
+  // the dashboard explain why lawyer controls are not available yet.
+  const { data: lawyerRecord } = await supabaseAdmin
+    .from('lawyers')
+    .select('*')
+    .eq('profile_id', user.id)
+    .maybeSingle();
+
+  if (lawyerRecord) {
+    data.lawyer = lawyerRecord;
   }
 
   res.status(200).json({ success: true, data: { user: data } });
