@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Upload, CheckCircle, ChevronRight, ChevronLeft, File } from 'lucide-react';
-import api from '../services/api';
+import { API_BASE_URL } from '../utils/constants';
 
 const LawyerRegisterPage = () => {
   const navigate = useNavigate();
@@ -85,17 +85,27 @@ const LawyerRegisterPage = () => {
         if (files[key]) submitData.append(key, files[key]);
       });
 
-      // Let the browser set the multipart boundary. Manually setting this header can
-      // cause Express/Multer to receive an empty request body.
-      await api.post('/lawyers/register', submitData);
+      // Do not use the shared JSON API client for FormData: it sets a JSON content
+      // type globally. Native fetch leaves the multipart boundary to the browser,
+      // allowing Multer to read both fields and uploaded documents.
+      const response = await fetch(`${API_BASE_URL}/lawyers/register`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
+        body: submitData
+      });
+      const responseData = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const requestError = new Error(
+          responseData.errors?.map((item) => item.message).filter(Boolean).join(' ') ||
+          responseData.error || responseData.message || `Request failed with status ${response.status}`
+        );
+        requestError.response = { data: responseData };
+        throw requestError;
+      }
       
       setStep(6); // Success step
     } catch (err) {
-      const validationErrors = err.response?.data?.errors;
-      setError(
-        validationErrors?.map((item) => item.message).filter(Boolean).join(' ') ||
-        err.response?.data?.error || err.response?.data?.message || err.message || 'Registration failed'
-      );
+      setError(err.message || 'Registration failed');
     } finally {
       setLoading(false);
     }
