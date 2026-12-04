@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import * as lawyerService from '../services/lawyerService';
+import { filterDemoLawyers, findDemoLawyer } from '../data/demoLawyers';
 
 export const useLawyers = (initialFilters = {}) => {
   const [lawyers, setLawyers] = useState([]);
@@ -14,10 +15,12 @@ export const useLawyers = (initialFilters = {}) => {
     setError(null);
     try {
       const response = await lawyerService.getLawyers({ ...filters, page });
-      setLawyers(response.data.lawyers);
-      setTotal(response.data.total);
+      const demos = filterDemoLawyers(filters);
+      setLawyers([...demos, ...response.data.lawyers]);
+      setTotal(response.data.total + demos.length);
     } catch (err) {
-      setError(err.message);
+      setLawyers(filterDemoLawyers(filters));
+      setTotal(filterDemoLawyers(filters).length);
     } finally {
       setLoading(false);
     }
@@ -37,6 +40,12 @@ export const useLawyer = (id) => {
 
   useEffect(() => {
     const fetchLawyer = async () => {
+      const demoLawyer = findDemoLawyer(id);
+      if (demoLawyer) {
+        setLawyer(demoLawyer);
+        setLoading(false);
+        return;
+      }
       try {
         const response = await lawyerService.getLawyerById(id);
         setLawyer(response.data);
@@ -61,6 +70,15 @@ export const useLawyerReviews = (id, page = 1) => {
 
   useEffect(() => {
     const fetchReviews = async () => {
+      const demoLawyer = findDemoLawyer(id);
+      if (demoLawyer) {
+        const demoReviews = demoLawyer.reviews || [];
+        setReviews(demoReviews);
+        setTotal(demoReviews.length);
+        setAvgRating(demoReviews.reduce((sum, review) => sum + review.rating, 0) / demoReviews.length || 0);
+        setLoading(false);
+        return;
+      }
       try {
         const response = await lawyerService.getLawyerReviews(id, { page });
         setReviews(response.data.reviews);

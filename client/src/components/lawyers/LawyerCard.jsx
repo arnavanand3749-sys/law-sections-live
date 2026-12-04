@@ -28,6 +28,7 @@ const LawyerCard = ({ lawyer }) => {
               <span style={{ color: 'var(--accent)', fontSize: '1rem' }} title="Verified">✓</span>
             )}
           </h3>
+          {lawyer.isDemo && <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Demo profile</span>}
           <span style={{
             display: 'inline-block', padding: '4px 8px', borderRadius: '4px',
             background: 'var(--accent-dim)', color: 'var(--accent)', fontSize: '0.85rem', marginTop: '4px'

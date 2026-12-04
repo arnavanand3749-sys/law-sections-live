@@ -38,6 +38,7 @@ const LawyerProfilePage = () => {
           />
           <div style={{ flex: '1', minWidth: '300px' }}>
             <h1 style={{ fontFamily: 'var(--serif)', fontSize: '2.5rem', margin: '0 0 12px 0' }}>{lawyer.profiles?.full_name}</h1>
+            {lawyer.isDemo && <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '12px' }}>Showcase demo profile</div>}
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '16px' }}>
               <span style={{ background: 'var(--accent-dim)', color: 'var(--accent)', padding: '6px 16px', borderRadius: '24px', fontSize: '0.9rem', fontWeight: '500' }}>
                 {lawyer.specialization}

@@ -30,6 +30,9 @@ const LawyersPage = () => {
           <p style={{ color: 'var(--text-secondary)', fontSize: '1.2rem', margin: 0 }}>
             Find verified legal professionals for your needs
           </p>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: '10px 0 0' }}>
+            Showcase directory — profiles marked here are demo profiles.
+          </p>
         </div>
 
         <LawyerFilters filters={filters} onChange={handleFilterChange} onClear={clearFilters} />
