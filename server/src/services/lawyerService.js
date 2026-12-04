@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '../config/supabase.js';
+import { randomUUID } from 'node:crypto';
 import { AppError } from '../middleware/errorHandler.js';
 import * as storageService from './storageService.js';
 
@@ -14,6 +15,21 @@ const mapDocType = (fieldName) => {
     degree: 'LLB_DEGREE'
   };
   return map[fieldName] || 'OTHER';
+};
+
+const extensionForUpload = (file) => {
+  // Object keys must not depend on a user's display filename: mobile browsers
+  // can include Unicode spaces or other characters that Supabase rejects.
+  const match = String(file.originalname || '').match(/\.([a-z0-9]{1,10})$/i);
+  if (match) return `.${match[1].toLowerCase()}`;
+
+  const mimeExtensions = {
+    'application/pdf': '.pdf',
+    'image/jpeg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp'
+  };
+  return mimeExtensions[file.mimetype] || '';
 };
 
 const toStringArray = (val, fallback = []) => {
@@ -238,7 +254,7 @@ export const uploadDocuments = async (lawyerId, profileId, files = []) => {
 
   for (const file of fileList) {
     const docType = mapDocType(file.fieldname);
-    const path = `${lawyerId}/${Date.now()}_${file.originalname}`;
+    const path = `${lawyerId}/${docType.toLowerCase()}-${randomUUID()}${extensionForUpload(file)}`;
     await storageService.uploadFile('lawyer-documents', path, file);
 
     const { data: docData, error: docError } = await supabaseAdmin
