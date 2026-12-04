@@ -110,6 +110,19 @@ export const registerLawyer = async (profileId, lawyerData, files = {}) => {
 
   if (existingLawyerError) throw new AppError(existingLawyerError.message, 500);
   if (existingLawyer) {
+    const { count, error: documentCountError } = await supabaseAdmin
+      .from('lawyer_documents')
+      .select('*', { count: 'exact', head: true })
+      .eq('lawyer_id', existingLawyer.id);
+    if (documentCountError) throw new AppError(documentCountError.message, 500);
+
+    // Earlier applications could have been created without document records.
+    // Let the applicant submit the same form again to attach their missing documents.
+    if (!count) {
+      await uploadDocuments(existingLawyer.id, profileId, files);
+      return existingLawyer;
+    }
+
     throw new AppError('You have already submitted a lawyer application. Please wait for an administrator to review it.', 409);
   }
 
@@ -167,25 +180,12 @@ export const registerLawyer = async (profileId, lawyerData, files = {}) => {
   }
   if (lawyerError) throw new AppError(lawyerError.message, 500);
 
-  // Upload documents if any provided
-  const fileList = Array.isArray(files)
-    ? files
-    : Object.values(files).flat().filter(Boolean);
-
-  for (const file of fileList) {
-    const docType = mapDocType(file.fieldname);
-    const path = `${newLawyer.id}/${Date.now()}_${file.originalname}`;
-    await storageService.uploadFile('lawyer-documents', path, file);
-
-    await supabaseAdmin.from('lawyer_documents').insert([{
-      lawyer_id: newLawyer.id,
-      document_type: docType,
-      storage_path: path,
-      file_name: file.originalname,
-      file_size: file.size,
-      mime_type: file.mimetype,
-      verification_status: 'PENDING'
-    }]);
+  try {
+    await uploadDocuments(newLawyer.id, profileId, files);
+  } catch (error) {
+    // Never leave an incomplete application that blocks the applicant from retrying.
+    await supabaseAdmin.from('lawyers').delete().eq('id', newLawyer.id);
+    throw error;
   }
 
   return newLawyer;
@@ -255,7 +255,8 @@ export const uploadDocuments = async (lawyerId, profileId, files = []) => {
       .select()
       .single();
 
-    if (!docError && docData) uploads.push(docData);
+    if (docError) throw new AppError(`Document record could not be saved: ${docError.message}`, 500);
+    if (docData) uploads.push(docData);
   }
 
   return uploads;
