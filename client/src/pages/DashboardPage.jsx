@@ -10,6 +10,7 @@ export default function DashboardPage() {
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reviewData, setReviewData] = useState({ lawyerId: null, rating: 5, comment: '' });
   const [reviewLoading, setReviewLoading] = useState(false);
+  const [selectedRequest, setSelectedRequest] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -171,6 +172,7 @@ export default function DashboardPage() {
                       <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>{c.description || c.issueDescription}</p>
                     </div>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button className="btn-pill" onClick={() => setSelectedRequest(c)}>View details</button>
                       <button className="btn-pill danger" onClick={() => handleUpdateStatus(c.id, 'REJECTED')}>Reject</button>
                       <button className="btn-pill primary" onClick={() => handleUpdateStatus(c.id, 'CONFIRMED')}>Accept</button>
                     </div>
@@ -224,6 +226,30 @@ export default function DashboardPage() {
       </div>
 
       {profile?.role === 'LAWYER' ? renderLawyerDashboard() : renderUserDashboard()}
+
+      {selectedRequest && (
+        <div className="modal-overlay" onClick={() => setSelectedRequest(null)}>
+          <div className="modal-content glass-card" onClick={e => e.stopPropagation()}>
+            <h2 style={{ color: 'var(--text-primary)', marginBottom: '0.5rem' }}>Consultation request</h2>
+            <p style={{ color: 'var(--text-secondary)', marginTop: 0, marginBottom: '1.5rem' }}>
+              Details shared by the client for this request.
+            </p>
+            <div style={{ display: 'grid', gap: '1rem' }}>
+              <div><strong>Client</strong><p>{selectedRequest.user?.full_name || selectedRequest.user?.name || 'Client'}</p></div>
+              <div><strong>Phone</strong><p>{selectedRequest.user_phone || selectedRequest.user?.phone || 'Not provided'}</p></div>
+              <div><strong>Email</strong><p>{selectedRequest.user_email || selectedRequest.user?.email || 'Not provided'}</p></div>
+              <div><strong>Preferred consultation</strong><p>{selectedRequest.consultation_type || selectedRequest.type || 'Not specified'}</p></div>
+              <div><strong>Requested date and time</strong><p>{selectedRequest.scheduled_at ? new Date(selectedRequest.scheduled_at).toLocaleString() : 'Not specified'}</p></div>
+              <div><strong>Message</strong><p style={{ whiteSpace: 'pre-wrap' }}>{selectedRequest.description || selectedRequest.issueDescription || 'No message provided'}</p></div>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>
+              <button className="btn-pill" onClick={() => setSelectedRequest(null)}>Close</button>
+              <button className="btn-pill danger" onClick={() => { handleUpdateStatus(selectedRequest.id, 'REJECTED'); setSelectedRequest(null); }}>Reject</button>
+              <button className="btn-pill primary" onClick={() => { handleUpdateStatus(selectedRequest.id, 'CONFIRMED'); setSelectedRequest(null); }}>Accept</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Review Modal */}
       {reviewModalOpen && (
