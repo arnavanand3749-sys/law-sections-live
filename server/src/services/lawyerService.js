@@ -102,14 +102,27 @@ export const getLawyerById = async (id) => {
 
 export const registerLawyer = async (profileId, lawyerData, files = {}) => {
   // Check if lawyer profile already exists
-  const { data: existingLawyer } = await supabaseAdmin
+  const { data: existingLawyer, error: existingLawyerError } = await supabaseAdmin
     .from('lawyers')
     .select('id')
     .eq('profile_id', profileId)
     .maybeSingle();
 
+  if (existingLawyerError) throw new AppError(existingLawyerError.message, 500);
   if (existingLawyer) {
-    throw new AppError('User already has a registered lawyer profile', 400);
+    throw new AppError('You have already submitted a lawyer application. Please wait for an administrator to review it.', 409);
+  }
+
+  const enrollmentNumber = lawyerData.enrollmentNumber || lawyerData.enrollment_number;
+  const { data: existingEnrollment, error: enrollmentError } = await supabaseAdmin
+    .from('lawyers')
+    .select('id')
+    .eq('enrollment_number', enrollmentNumber)
+    .maybeSingle();
+
+  if (enrollmentError) throw new AppError(enrollmentError.message, 500);
+  if (existingEnrollment) {
+    throw new AppError('This Bar Council enrollment number is already linked to another application. Please check the number or contact support.', 409);
   }
 
   // Keep applicants as regular users until an administrator verifies the application.
@@ -127,7 +140,7 @@ export const registerLawyer = async (profileId, lawyerData, files = {}) => {
     profile_id: profileId,
     city: lawyerData.city,
     state: lawyerData.state,
-    enrollment_number: lawyerData.enrollmentNumber || lawyerData.enrollment_number,
+    enrollment_number: enrollmentNumber,
     specialization: lawyerData.specialization,
     practice_areas: toStringArray(lawyerData.practiceAreas ?? lawyerData.practice_areas),
     experience_years: parseInt(lawyerData.experienceYears ?? lawyerData.experience_years, 10) || 0,
@@ -149,6 +162,9 @@ export const registerLawyer = async (profileId, lawyerData, files = {}) => {
     .select()
     .single();
 
+  if (lawyerError?.code === '23505') {
+    throw new AppError('This Bar Council enrollment number is already linked to another application. Please check the number or contact support.', 409);
+  }
   if (lawyerError) throw new AppError(lawyerError.message, 500);
 
   // Upload documents if any provided
