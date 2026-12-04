@@ -192,9 +192,12 @@ export default function DashboardPage() {
                       <h4 style={{ color: 'var(--text-primary)' }}>{c.user?.full_name || c.user?.name || 'Client'}</h4>
                       <p style={{ fontSize: '0.9rem' }}>{c.consultation_type || c.type} - {new Date(c.scheduled_at || c.created_at).toLocaleString()}</p>
                     </div>
-                    <button className="btn-pill primary" onClick={() => handleUpdateStatus(c.id, 'COMPLETED')}>
-                      Mark Complete
-                    </button>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button className="btn-pill" onClick={() => setSelectedRequest(c)}>View details</button>
+                      <button className="btn-pill primary" onClick={() => handleUpdateStatus(c.id, 'COMPLETED')}>
+                        Mark Complete
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -244,8 +247,15 @@ export default function DashboardPage() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>
               <button className="btn-pill" onClick={() => setSelectedRequest(null)}>Close</button>
-              <button className="btn-pill danger" onClick={() => { handleUpdateStatus(selectedRequest.id, 'REJECTED'); setSelectedRequest(null); }}>Reject</button>
-              <button className="btn-pill primary" onClick={() => { handleUpdateStatus(selectedRequest.id, 'CONFIRMED'); setSelectedRequest(null); }}>Accept</button>
+              {selectedRequest.status === 'REQUESTED' && (
+                <>
+                  <button className="btn-pill danger" onClick={() => { handleUpdateStatus(selectedRequest.id, 'REJECTED'); setSelectedRequest(null); }}>Reject</button>
+                  <button className="btn-pill primary" onClick={() => { handleUpdateStatus(selectedRequest.id, 'CONFIRMED'); setSelectedRequest(null); }}>Accept</button>
+                </>
+              )}
+              {selectedRequest.status === 'CONFIRMED' && (
+                <button className="btn-pill primary" onClick={() => { handleUpdateStatus(selectedRequest.id, 'COMPLETED'); setSelectedRequest(null); }}>Mark Complete</button>
+              )}
             </div>
           </div>
         </div>
