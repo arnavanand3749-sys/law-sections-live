@@ -78,19 +78,24 @@ const LawyerRegisterPage = () => {
     try {
       // Create FormData to send files and data
       const submitData = new FormData();
-      Object.keys(formData).forEach(key => submitData.append(key, formData[key]));
+      Object.entries(formData).forEach(([key, value]) => {
+        if (value !== '') submitData.append(key, value.trim ? value.trim() : value);
+      });
       Object.keys(files).forEach(key => {
         if (files[key]) submitData.append(key, files[key]);
       });
 
-      // Assuming API route exists
-      await api.post('/lawyers/register', submitData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      // Let the browser set the multipart boundary. Manually setting this header can
+      // cause Express/Multer to receive an empty request body.
+      await api.post('/lawyers/register', submitData);
       
       setStep(6); // Success step
     } catch (err) {
-      setError(err.response?.data?.error || err.response?.data?.message || err.message || 'Registration failed');
+      const validationErrors = err.response?.data?.errors;
+      setError(
+        validationErrors?.map((item) => item.message).filter(Boolean).join(' ') ||
+        err.response?.data?.error || err.response?.data?.message || err.message || 'Registration failed'
+      );
     } finally {
       setLoading(false);
     }
@@ -184,7 +189,7 @@ const LawyerRegisterPage = () => {
                   </div>
                   <div className="form-group">
                     <label>Years of Experience *</label>
-                    <input type="number" name="experienceYears" className="form-input" value={formData.experienceYears} onChange={handleInputChange} required min="0" />
+                    <input type="number" name="experienceYears" className="form-input" value={formData.experienceYears} onChange={handleInputChange} required min="0" max="70" step="1" />
                   </div>
                 </div>
                 <div className="form-group">
@@ -197,7 +202,7 @@ const LawyerRegisterPage = () => {
                 </div>
                 <div className="form-group">
                   <label>Consultation Fee (₹)</label>
-                  <input type="number" name="consultationFee" className="form-input" value={formData.consultationFee} onChange={handleInputChange} placeholder="e.g. 1500" />
+                  <input type="number" name="consultationFee" className="form-input" value={formData.consultationFee} onChange={handleInputChange} min="0" step="1" placeholder="e.g. 1500" />
                 </div>
                 <div className="form-group">
                   <label>Short Bio</label>
