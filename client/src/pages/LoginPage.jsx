@@ -1,7 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { SignIn, SignUp } from '@clerk/react';
 import { useAuth } from '../context/AuthContext';
 import { Mail, Lock, User, Phone, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+
+const clerkEnabled = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
+
+function ClerkAuthScreen({ signUp, onUseLegacy, redirectUrl }) {
+  return (
+    <div className="container-narrow" style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '3rem 1rem', gap: '1rem' }}>
+      {signUp
+        ? <SignUp signInUrl="/login" fallbackRedirectUrl={redirectUrl} />
+        : <SignIn signUpUrl="/login?mode=signup" fallbackRedirectUrl={redirectUrl} />}
+      <button type="button" onClick={onUseLegacy} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', textDecoration: 'underline', fontSize: '0.9rem' }}>
+        Have an existing LawSections account? Use the previous sign-in
+      </button>
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -21,6 +37,7 @@ export default function LoginPage() {
   const [phoneCodeSent, setPhoneCodeSent] = useState(false);
   const [otp, setOtp] = useState('');
   const [verificationPhone, setVerificationPhone] = useState('');
+  const [useLegacy, setUseLegacy] = useState(false);
 
   const { login, signup, resetPassword, sendPhoneOtp, verifyPhoneOtp, user } = useAuth();
   const navigate = useNavigate();
@@ -38,6 +55,16 @@ export default function LoginPage() {
       setPhoneCodeSent(false);
     }
   }, [location.search, user]);
+
+  if (clerkEnabled && !useLegacy) {
+    return (
+      <ClerkAuthScreen
+        signUp={new URLSearchParams(location.search).get('mode') === 'signup'}
+        onUseLegacy={() => setUseLegacy(true)}
+        redirectUrl={from}
+      />
+    );
+  }
 
   const handleInputChange = (e) => {
     setFormData({

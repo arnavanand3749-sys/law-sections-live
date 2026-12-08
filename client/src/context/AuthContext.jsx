@@ -1,8 +1,39 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { useAuth as useClerkAuth, useClerk, useUser as useClerkUser } from '@clerk/react';
 import { API_BASE_URL } from '../utils/constants';
 
 const AuthContext = createContext(null);
 const PROFILE_REFRESH_MAX_AGE_MS = 5 * 60 * 1000;
+const clerkEnabled = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
+
+// Keep Clerk-specific hooks in a child component. That lets local development
+// and the legacy Supabase login keep working until Clerk keys are configured.
+function ClerkSessionBridge({ onSession, onSignedOut, onReady }) {
+  const { isLoaded, isSignedIn, getToken } = useClerkAuth();
+  const { user } = useClerkUser();
+  const { signOut } = useClerk();
+
+  useEffect(() => {
+    onReady(signOut);
+    return () => onReady(null);
+  }, [onReady, signOut]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (!isSignedIn) {
+      onSignedOut();
+      return;
+    }
+
+    let active = true;
+    getToken().then((token) => {
+      if (active && token) onSession(token, user);
+    }).catch((error) => console.warn('Clerk token error:', error.message));
+    return () => { active = false; };
+  }, [getToken, isLoaded, isSignedIn, onSession, onSignedOut, user]);
+
+  return null;
+}
 
 // Lazy-load Supabase only when credentials exist
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
@@ -47,6 +78,8 @@ export function AuthProvider({ children }) {
   const lastProfileTokenRef = useRef(null);
   const lastProfileFetchAtRef = useRef(0);
   const inFlightProfileRequestRef = useRef(null);
+  const authSourceRef = useRef(null);
+  const clerkSignOutRef = useRef(null);
 
   const setCurrentProfile = useCallback((nextProfile) => {
     profileRef.current = nextProfile;
@@ -62,6 +95,7 @@ export function AuthProvider({ children }) {
     inFlightProfileRequestRef.current = null;
     lastProfileTokenRef.current = null;
     lastProfileFetchAtRef.current = 0;
+    authSourceRef.current = null;
     localStorage.removeItem('token');
     setUser(null);
     setCurrentProfile(null);
@@ -119,9 +153,42 @@ export function AuthProvider({ children }) {
     return request;
   }, [clearAuthState, setCurrentProfile]);
 
+  const syncClerkSession = useCallback(async (token, clerkUser) => {
+    if (!token) return;
+    const accountChanged = authSourceRef.current !== 'clerk'
+      || sessionRef.current?.access_token !== token;
+    if (accountChanged) {
+      setCurrentProfile(null);
+      lastProfileTokenRef.current = null;
+      lastProfileFetchAtRef.current = 0;
+    }
+    authSourceRef.current = 'clerk';
+    localStorage.setItem('token', token);
+    setCurrentSession({ access_token: token, user: clerkUser });
+    setUser(clerkUser);
+    await fetchProfile(token, { force: accountChanged });
+    setLoading(false);
+  }, [fetchProfile, setCurrentProfile, setCurrentSession]);
+
+  const handleClerkSignedOut = useCallback(() => {
+    // Do not erase a legacy Supabase session merely because Clerk has no
+    // session. This is what keeps existing accounts working during migration.
+    if (authSourceRef.current === 'clerk') clearAuthState();
+    setLoading(false);
+  }, [clearAuthState]);
+
+  const setClerkSignOut = useCallback((signOut) => {
+    clerkSignOutRef.current = signOut;
+  }, []);
+
   useEffect(() => {
     let mounted = true;
     let subscription = null;
+
+    if (clerkEnabled) {
+      setLoading(false);
+      return () => { mounted = false; };
+    }
 
     const initAuth = async () => {
       try {
@@ -255,6 +322,7 @@ export function AuthProvider({ children }) {
 
   const applyAuthSession = async (sess, userProfile) => {
     if (sess?.access_token) {
+      authSourceRef.current = 'supabase';
       localStorage.setItem('token', sess.access_token);
       setCurrentSession(sess);
     }
@@ -309,6 +377,11 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
+    if (authSourceRef.current === 'clerk') {
+      await clerkSignOutRef.current?.().catch(() => {});
+      clearAuthState();
+      return;
+    }
     const token = localStorage.getItem('token');
     if (token) {
       await fetch(`${API_BASE_URL}/auth/logout`, {
@@ -407,7 +480,18 @@ export function AuthProvider({ children }) {
     refreshProfile: () => fetchProfile(localStorage.getItem('token'), { force: true })
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {clerkEnabled && (
+        <ClerkSessionBridge
+          onSession={syncClerkSession}
+          onSignedOut={handleClerkSignedOut}
+          onReady={setClerkSignOut}
+        />
+      )}
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

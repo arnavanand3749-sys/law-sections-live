@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '../config/supabase.js';
+import { getClerkAppUser } from '../services/clerkIdentity.js';
 import { AuthError, ForbiddenError } from './errorHandler.js';
 import { asyncHandler } from '../utils/helpers.js';
 
@@ -12,7 +13,9 @@ const getAuthUser = async (req) => {
   const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
   
   if (error || !user) {
-    return null;
+    // Gradual migration: legacy Supabase tokens retain their old path, while
+    // new Clerk session tokens are verified cryptographically by Clerk.
+    return getClerkAppUser(token);
   }
 
   const { data: profile } = await supabaseAdmin
