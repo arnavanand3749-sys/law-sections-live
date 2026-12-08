@@ -135,8 +135,19 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     throw new ValidationError('Please provide an email');
   }
 
+  // Prefer the actual, trusted Vercel origin that initiated this request. This
+  // avoids sending production users to a stale localhost CLIENT_URL while
+  // keeping local development reset links local. Only Vercel-hosted origins
+  // are accepted from the request header; any other value falls back to the
+  // server-side configuration.
+  const requestOrigin = req.get('origin');
+  const isVercelOrigin = typeof requestOrigin === 'string'
+    && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(requestOrigin);
+  const configuredClientUrl = (env.CLIENT_URL || 'http://localhost:3000').split(',')[0].trim();
+  const clientUrl = isVercelOrigin ? requestOrigin : configuredClientUrl;
+
   await supabaseAdmin.auth.resetPasswordForEmail(email, {
-    redirectTo: `${env.CLIENT_URL || 'http://localhost:3000'}/reset-password`,
+    redirectTo: `${clientUrl.replace(/\/$/, '')}/reset-password`,
   });
 
   res.status(200).json({ success: true, message: 'Password reset link sent (if email exists)' });
