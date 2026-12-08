@@ -180,6 +180,26 @@ export function AuthProvider({ children }) {
         const { data: authListener } = client.auth.onAuthStateChange(
           (event, newSession) => {
             if (!mounted) return;
+
+            // getSession is the sole bootstrap path. INITIAL_SESSION can be
+            // emitted with null while a just-completed server login is being
+            // copied into this browser client, so it must not clear auth state.
+            if (event === 'INITIAL_SESSION') {
+              setLoading(false);
+              return;
+            }
+
+            if (event === 'SIGNED_OUT') {
+              clearAuthState();
+              setLoading(false);
+              return;
+            }
+
+            if (!newSession?.user) {
+              setLoading(false);
+              return;
+            }
+
             const previousAuthUserId = sessionRef.current?.user?.id;
             const nextAuthUserId = newSession?.user?.id;
             if (previousAuthUserId && nextAuthUserId && previousAuthUserId !== nextAuthUserId) {
@@ -190,16 +210,12 @@ export function AuthProvider({ children }) {
               lastProfileFetchAtRef.current = 0;
             }
             setCurrentSession(newSession);
-            setUser(newSession?.user || null);
-            if (newSession?.user) {
-              localStorage.setItem('token', newSession.access_token);
-              // getSession above handles INITIAL_SESSION. A token refresh only
-              // changes credentials, not the profile or role stored by the API.
-              if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
-                void fetchProfile(newSession.access_token, { force: true });
-              }
-            } else {
-              clearAuthState();
+            setUser(newSession.user);
+            localStorage.setItem('token', newSession.access_token);
+            // A token refresh only changes credentials, not the profile or role
+            // stored by the API. SIGNED_IN and USER_UPDATED do revalidate it.
+            if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+              void fetchProfile(newSession.access_token, { force: true });
             }
             setLoading(false);
           }
@@ -246,8 +262,12 @@ export function AuthProvider({ children }) {
       setCurrentProfile(userProfile);
       setUser(userProfile);
     }
-    if (supabase && sess?.access_token && sess?.refresh_token) {
-      await supabase.auth.setSession({
+    if (sess?.access_token && sess?.refresh_token) {
+      // Login/signup is performed by the backend. Mirror that session into the
+      // browser Supabase client so it owns automatic token refresh as well.
+      const client = supabase || await supabasePromise;
+      if (!client) return;
+      await client.auth.setSession({
         access_token: sess.access_token,
         refresh_token: sess.refresh_token,
       }).catch((e) => console.warn('Supabase setSession warning:', e.message));
