@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { API_BASE_URL } from '../utils/constants';
 
 const AuthContext = createContext(null);
+const PROFILE_REFRESH_MAX_AGE_MS = 5 * 60 * 1000;
 
 // Lazy-load Supabase only when credentials exist
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
@@ -41,34 +42,82 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [supabase, setSupabase] = useState(null);
+  const profileRef = useRef(null);
+  const sessionRef = useRef(null);
+  const lastProfileTokenRef = useRef(null);
+  const lastProfileFetchAtRef = useRef(0);
+  const inFlightProfileRequestRef = useRef(null);
 
-  // Fetch profile from backend
-  const fetchProfile = useCallback(async (token) => {
+  const setCurrentProfile = useCallback((nextProfile) => {
+    profileRef.current = nextProfile;
+    setProfile(nextProfile);
+  }, []);
+
+  const setCurrentSession = useCallback((nextSession) => {
+    sessionRef.current = nextSession;
+    setSession(nextSession);
+  }, []);
+
+  const clearAuthState = useCallback(() => {
+    inFlightProfileRequestRef.current = null;
+    lastProfileTokenRef.current = null;
+    lastProfileFetchAtRef.current = 0;
+    localStorage.removeItem('token');
+    setUser(null);
+    setCurrentProfile(null);
+    setCurrentSession(null);
+  }, [setCurrentProfile, setCurrentSession]);
+
+  // The backend remains the authority for roles. This helper only deduplicates
+  // identical in-flight requests and reuses a short-lived in-memory profile.
+  const fetchProfile = useCallback(async (token, { force = false } = {}) => {
     if (!token) {
-      setProfile(null);
+      setCurrentProfile(null);
       return null;
     }
-    try {
-      const res = await fetch(`${API_BASE_URL}/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (res.ok) {
-        const data = await parseJsonSafe(res);
-        if (data.success && data.data?.user) {
-          setProfile(data.data.user);
-          return data.data.user;
-        }
-      } else if (res.status === 401) {
-        localStorage.removeItem('token');
-        setUser(null);
-        setSession(null);
-        setProfile(null);
-      }
-    } catch (error) {
-      console.warn('Profile fetch failed:', error.message);
+
+    const inFlight = inFlightProfileRequestRef.current;
+    if (inFlight?.token === token) {
+      return inFlight.promise;
     }
-    return null;
-  }, []);
+
+    const profileIsFresh = (
+      !force &&
+      profileRef.current &&
+      lastProfileTokenRef.current === token &&
+      Date.now() - lastProfileFetchAtRef.current < PROFILE_REFRESH_MAX_AGE_MS
+    );
+    if (profileIsFresh) return profileRef.current;
+
+    const request = (async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const data = await parseJsonSafe(res);
+          if (data.success && data.data?.user) {
+            lastProfileTokenRef.current = token;
+            lastProfileFetchAtRef.current = Date.now();
+            setCurrentProfile(data.data.user);
+            return data.data.user;
+          }
+        } else if (res.status === 401) {
+          clearAuthState();
+        }
+      } catch (error) {
+        console.warn('Profile fetch failed:', error.message);
+      } finally {
+        if (inFlightProfileRequestRef.current?.promise === request) {
+          inFlightProfileRequestRef.current = null;
+        }
+      }
+      return null;
+    })();
+
+    inFlightProfileRequestRef.current = { token, promise: request };
+    return request;
+  }, [clearAuthState, setCurrentProfile]);
 
   useEffect(() => {
     let mounted = true;
@@ -83,7 +132,7 @@ export function AuthProvider({ children }) {
             const userProfile = await fetchProfile(storedToken);
             if (mounted && userProfile) {
               setUser(userProfile);
-              setSession({ access_token: storedToken });
+              setCurrentSession({ access_token: storedToken });
             }
           }
           return;
@@ -98,7 +147,7 @@ export function AuthProvider({ children }) {
             const userProfile = await fetchProfile(storedToken);
             if (mounted && userProfile) {
               setUser(userProfile);
-              setSession({ access_token: storedToken });
+              setCurrentSession({ access_token: storedToken });
             }
           }
           return;
@@ -110,10 +159,10 @@ export function AuthProvider({ children }) {
         if (!mounted) return;
 
         if (currentSession?.user) {
-          setSession(currentSession);
+          setCurrentSession(currentSession);
           setUser(currentSession.user);
           localStorage.setItem('token', currentSession.access_token);
-          await fetchProfile(currentSession.access_token);
+          await fetchProfile(currentSession.access_token, { force: true });
         } else {
           // Also check if a token was stored without Supabase session
           const storedToken = localStorage.getItem('token');
@@ -121,7 +170,7 @@ export function AuthProvider({ children }) {
             const userProfile = await fetchProfile(storedToken);
             if (mounted && userProfile) {
               setUser(userProfile);
-              setSession({ access_token: storedToken });
+              setCurrentSession({ access_token: storedToken });
             } else {
               localStorage.removeItem('token');
             }
@@ -129,21 +178,50 @@ export function AuthProvider({ children }) {
         }
 
         const { data: authListener } = client.auth.onAuthStateChange(
-          async (_event, newSession) => {
+          (event, newSession) => {
             if (!mounted) return;
-            setSession(newSession);
+            const previousAuthUserId = sessionRef.current?.user?.id;
+            const nextAuthUserId = newSession?.user?.id;
+            if (previousAuthUserId && nextAuthUserId && previousAuthUserId !== nextAuthUserId) {
+              // Do not briefly show the prior account's role or profile during
+              // an account switch while the new server profile is loading.
+              setCurrentProfile(null);
+              lastProfileTokenRef.current = null;
+              lastProfileFetchAtRef.current = 0;
+            }
+            setCurrentSession(newSession);
             setUser(newSession?.user || null);
             if (newSession?.user) {
               localStorage.setItem('token', newSession.access_token);
-              await fetchProfile(newSession.access_token);
+              // getSession above handles INITIAL_SESSION. A token refresh only
+              // changes credentials, not the profile or role stored by the API.
+              if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+                void fetchProfile(newSession.access_token, { force: true });
+              }
             } else {
-              setProfile(null);
-              localStorage.removeItem('token');
+              clearAuthState();
             }
             setLoading(false);
           }
         );
         subscription = authListener?.subscription || null;
+
+        const refreshOnReturn = () => {
+          if (document.visibilityState !== 'visible') return;
+          const token = sessionRef.current?.access_token || localStorage.getItem('token');
+          if (token) void fetchProfile(token);
+        };
+        window.addEventListener('focus', refreshOnReturn);
+        document.addEventListener('visibilitychange', refreshOnReturn);
+
+        const previousSubscription = subscription;
+        subscription = {
+          unsubscribe: () => {
+            previousSubscription?.unsubscribe();
+            window.removeEventListener('focus', refreshOnReturn);
+            document.removeEventListener('visibilitychange', refreshOnReturn);
+          }
+        };
       } catch (err) {
         console.warn('Auth initialization error:', err.message);
       } finally {
@@ -157,15 +235,15 @@ export function AuthProvider({ children }) {
       mounted = false;
       if (subscription) subscription.unsubscribe();
     };
-  }, [fetchProfile]);
+  }, [clearAuthState, fetchProfile, setCurrentSession]);
 
   const applyAuthSession = async (sess, userProfile) => {
     if (sess?.access_token) {
       localStorage.setItem('token', sess.access_token);
-      setSession(sess);
+      setCurrentSession(sess);
     }
     if (userProfile) {
-      setProfile(userProfile);
+      setCurrentProfile(userProfile);
       setUser(userProfile);
     }
     if (supabase && sess?.access_token && sess?.refresh_token) {
@@ -215,10 +293,7 @@ export function AuthProvider({ children }) {
       }).catch(() => {});
     }
     if (supabase) await supabase.auth.signOut().catch(() => {});
-    setUser(null);
-    setProfile(null);
-    setSession(null);
-    localStorage.removeItem('token');
+    clearAuthState();
   };
 
   const resetPassword = async (email) => {
@@ -246,7 +321,7 @@ export function AuthProvider({ children }) {
     signup,
     logout,
     resetPassword,
-    refreshProfile: () => fetchProfile(localStorage.getItem('token'))
+    refreshProfile: () => fetchProfile(localStorage.getItem('token'), { force: true })
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
