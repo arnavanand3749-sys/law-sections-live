@@ -10,6 +10,7 @@ import LawyersPage from './pages/LawyersPage';
 import LawyerProfilePage from './pages/LawyerProfilePage';
 import LawyerRegisterPage from './pages/LawyerRegisterPage';
 import LoginPage from './pages/LoginPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import DashboardPage from './pages/DashboardPage';
 import ContactPage from './pages/ContactPage';
 import SuggestionPage from './pages/SuggestionPage';
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/lawyers/:id" element={<LawyerProfilePage />} />
           <Route path="/lawyer/register" element={<ProtectedRoute><LawyerRegisterPage /></ProtectedRoute>} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/suggest" element={<SuggestionPage />} />

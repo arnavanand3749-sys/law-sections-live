@@ -329,6 +329,16 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const updatePassword = async (password) => {
+    const client = supabase || await supabasePromise;
+    if (!client) {
+      throw new Error('Password recovery is unavailable. Please try again shortly.');
+    }
+
+    const { error: updateError } = await client.auth.updateUser({ password });
+    if (updateError) throw new Error(updateError.message);
+  };
+
   const value = {
     user,
     profile,
@@ -341,6 +351,7 @@ export function AuthProvider({ children }) {
     signup,
     logout,
     resetPassword,
+    updatePassword,
     refreshProfile: () => fetchProfile(localStorage.getItem('token'), { force: true })
   };
 
