@@ -30,7 +30,7 @@
 .stats-row { display: flex; justify-content: center; gap: 40px; margin-top: 32px; flex-wrap: wrap; }
 .stat { text-align: center; }
 .stat-num { font-family: var(--serif); font-size: 1.6rem; font-weight: 700; color: var(--text-primary); }
-.stat-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+.stat-label { font-size: 0.75rem; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
 
 /* ── Search ── */
 .search-container { position: relative; z-index: 150; margin: 32px 0 28px; }
