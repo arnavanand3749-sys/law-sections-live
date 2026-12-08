@@ -289,18 +289,22 @@ export function AuthProvider({ children }) {
     return data;
   };
 
-  const signup = async (fullName, email, password) => {
+  const signup = async (fullName, email, password, phone) => {
     const res = await fetch(`${API_BASE_URL}/auth/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fullName, email, password })
+      body: JSON.stringify({ fullName, email, password, phone })
     });
     const data = await parseJsonSafe(res);
     if (!res.ok || !data.success) {
       throw new Error(getErrorMessage(data, 'Signup failed'));
     }
     const { session: sess, user: userProfile } = data.data || {};
-    await applyAuthSession(sess, userProfile);
+    // When email confirmation is enabled, Supabase intentionally does not
+    // issue a session until the user follows the confirmation link.
+    if (!data.data?.requiresEmailVerification) {
+      await applyAuthSession(sess, userProfile);
+    }
     return data;
   };
 
@@ -378,6 +382,9 @@ export function AuthProvider({ children }) {
       throw new Error(getErrorMessage(profileResult, 'Phone was verified but could not be saved to your profile.'));
     }
 
+    // The profile is the trusted application record. Clear the temporary
+    // unverified number from Auth metadata once the OTP has been accepted.
+    await client.auth.updateUser({ data: { pending_phone: null } });
     await fetchProfile(accessToken, { force: true });
     return profileResult.data?.user;
   };

@@ -10,16 +10,42 @@ const getAnonClient = () => createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY
 });
 
 export const signup = asyncHandler(async (req, res) => {
-  const { fullName, email, password } = req.body;
-  if (!fullName || !email || !password) {
-    throw new ValidationError('Please provide full name, email, and password');
+  const { fullName, email, password, phone } = req.body;
+  if (!fullName || !email || !password || !phone) {
+    throw new ValidationError('Please provide full name, email, password, and phone number');
   }
 
-  // 1. Create auth user via admin API
-  const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-    email,
+  const normalizedEmail = email.trim().toLowerCase();
+  const { data: existingProfile } = await supabaseAdmin
+    .from('profiles')
+    .select('id')
+    .eq('email', normalizedEmail)
+    .maybeSingle();
+
+  if (existingProfile) {
+    throw new ValidationError('An account with this email already exists');
+  }
+
+  const requestOrigin = req.get('origin');
+  const isVercelOrigin = typeof requestOrigin === 'string'
+    && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(requestOrigin);
+  const configuredClientUrl = (env.CLIENT_URL || 'http://localhost:3000').split(',')[0].trim();
+  const clientUrl = (isVercelOrigin ? requestOrigin : configuredClientUrl).replace(/\/$/, '');
+
+  // Use Supabase's public signup API rather than the admin API so the
+  // project's email-confirmation policy is enforced and a real confirmation
+  // email is sent. The service role remains limited to creating the app profile.
+  const anonClient = getAnonClient();
+  const { data: authData, error: authError } = await anonClient.auth.signUp({
+    email: normalizedEmail,
     password,
-    email_confirm: true,
+    options: {
+      // This is deliberately stored outside the public profile until the SMS
+      // OTP succeeds. It lets the same signup continue securely after the
+      // user opens their email confirmation link on another device.
+      data: { full_name: fullName, pending_phone: phone },
+      emailRedirectTo: `${clientUrl}/login?emailVerified=1`
+    }
   });
 
   if (authError) {
@@ -34,7 +60,7 @@ export const signup = asyncHandler(async (req, res) => {
     .insert({
       auth_user_id: user.id,
       full_name: fullName,
-      email,
+      email: normalizedEmail,
       role: 'USER',
     })
     .select()
@@ -45,23 +71,12 @@ export const signup = asyncHandler(async (req, res) => {
     throw new AuthError(profileError.message);
   }
 
-  // 3. Sign in via a SEPARATE anon client to get a session token
-  const anonClient = getAnonClient();
-  const { data: loginData, error: loginError } = await anonClient.auth.signInWithPassword({
-    email,
-    password,
-  });
-
-  if (loginError) {
-    throw new AuthError(loginError.message);
-  }
-
   res.status(201).json({
     success: true,
-    message: 'User registered successfully',
+    message: 'Check your email to confirm your account before signing in',
     data: {
       user: profileData,
-      session: loginData.session
+      requiresEmailVerification: true
     }
   });
 });

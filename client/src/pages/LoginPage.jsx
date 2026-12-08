@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Mail, Lock, User, Phone, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
@@ -17,14 +17,27 @@ export default function LoginPage() {
   const [showForgot, setShowForgot] = useState(false);
   const [forgotMessage, setForgotMessage] = useState('');
   const [showPhoneVerification, setShowPhoneVerification] = useState(false);
+  const [showEmailConfirmation, setShowEmailConfirmation] = useState(false);
+  const [phoneCodeSent, setPhoneCodeSent] = useState(false);
   const [otp, setOtp] = useState('');
   const [verificationPhone, setVerificationPhone] = useState('');
 
-  const { login, signup, resetPassword, sendPhoneOtp, verifyPhoneOtp } = useAuth();
+  const { login, signup, resetPassword, sendPhoneOtp, verifyPhoneOtp, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const from = location.state?.from?.pathname || '/';
+
+  useEffect(() => {
+    const emailVerified = new URLSearchParams(location.search).get('emailVerified') === '1';
+    const pendingPhone = user?.user_metadata?.pending_phone || localStorage.getItem('lawsections-pending-phone');
+    if (emailVerified && pendingPhone) {
+      setVerificationPhone(pendingPhone);
+      setShowEmailConfirmation(false);
+      setShowPhoneVerification(true);
+      setPhoneCodeSent(false);
+    }
+  }, [location.search, user]);
 
   const handleInputChange = (e) => {
     setFormData({
@@ -66,10 +79,10 @@ export default function LoginPage() {
       }
       try {
         setLoading(true);
-        await signup(formData.fullName, formData.email, formData.password);
+        await signup(formData.fullName, formData.email, formData.password, normalizedPhone);
         setVerificationPhone(normalizedPhone);
-        await sendPhoneOtp(normalizedPhone);
-        setShowPhoneVerification(true);
+        localStorage.setItem('lawsections-pending-phone', normalizedPhone);
+        setShowEmailConfirmation(true);
       } catch (err) {
         setError(err.response?.data?.error || err.message || 'Failed to sign up');
       } finally {
@@ -87,6 +100,7 @@ export default function LoginPage() {
     try {
       setLoading(true);
       await verifyPhoneOtp(verificationPhone, otp);
+      localStorage.removeItem('lawsections-pending-phone');
       navigate(from, { replace: true });
     } catch (err) {
       setError(err.message || 'The verification code could not be confirmed');
@@ -100,6 +114,7 @@ export default function LoginPage() {
       setLoading(true);
       setError('');
       await sendPhoneOtp(verificationPhone);
+      setPhoneCodeSent(true);
       setForgotMessage('A new verification code has been sent.');
     } catch (err) {
       setError(err.message || 'Unable to resend the verification code');
@@ -178,6 +193,18 @@ export default function LoginPage() {
     );
   }
 
+  if (showEmailConfirmation) {
+    return (
+      <div className="container-narrow" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="glass-card" style={{ width: '100%', maxWidth: '450px', padding: '2rem', textAlign: 'center' }}>
+          <Mail size={30} style={{ color: 'var(--accent)', marginBottom: '1rem' }} />
+          <h2 style={{ fontSize: '1.75rem', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--serif)', marginTop: 0 }}>Confirm your email</h2>
+          <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6 }}>We sent a confirmation link to <strong>{formData.email}</strong>. Open it first, then we’ll send the SMS verification code to your mobile.</p>
+        </div>
+      </div>
+    );
+  }
+
   if (showPhoneVerification) {
     return (
       <div className="container-narrow" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -187,7 +214,7 @@ export default function LoginPage() {
             <h2 style={{ fontSize: '1.75rem', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--serif)', margin: 0 }}>Verify your mobile</h2>
           </div>
           <p style={{ color: 'var(--text-secondary)', marginTop: 0, marginBottom: '1.5rem' }}>
-            We sent a 6-digit code to {verificationPhone}. Enter it to verify your number.
+            {phoneCodeSent ? `We sent a 6-digit code to ${verificationPhone}. Enter it to verify your number.` : `Your email is confirmed. Send a 6-digit SMS code to ${verificationPhone} to finish signing up.`}
           </p>
 
           {error && (
@@ -199,7 +226,7 @@ export default function LoginPage() {
             <div style={{ backgroundColor: 'rgba(52, 211, 153, 0.1)', border: '1px solid var(--accent)', color: 'var(--accent)', padding: '0.75rem 1rem', borderRadius: 'var(--radius)', marginBottom: '1.5rem' }}>{forgotMessage}</div>
           )}
 
-          <form onSubmit={handlePhoneVerification}>
+          {phoneCodeSent && <form onSubmit={handlePhoneVerification}>
             <div className="form-group">
               <label>Verification code</label>
               <input
@@ -217,10 +244,10 @@ export default function LoginPage() {
             <button type="submit" className="btn-pill primary" style={{ width: '100%', justifyContent: 'center', marginTop: '1.5rem' }} disabled={loading}>
               {loading ? 'Verifying...' : 'Verify mobile'}
             </button>
-          </form>
+          </form>}
           <div style={{ marginTop: '1.25rem', textAlign: 'center' }}>
-            <button type="button" onClick={resendPhoneOtp} disabled={loading} style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', textDecoration: 'underline' }}>
-              Resend code
+            <button type="button" onClick={resendPhoneOtp} disabled={loading} className={phoneCodeSent ? '' : 'btn-pill primary'} style={phoneCodeSent ? { background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', textDecoration: 'underline' } : { minWidth: '190px' }}>
+              {loading ? 'Sending...' : (phoneCodeSent ? 'Resend code' : 'Send verification code')}
             </button>
           </div>
         </div>
