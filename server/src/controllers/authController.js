@@ -161,9 +161,16 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   const configuredClientUrl = (env.CLIENT_URL || 'http://localhost:3000').split(',')[0].trim();
   const clientUrl = isVercelOrigin ? requestOrigin : configuredClientUrl;
 
-  await supabaseAdmin.auth.resetPasswordForEmail(email, {
+  const { error } = await supabaseAdmin.auth.resetPasswordForEmail(email, {
     redirectTo: `${clientUrl.replace(/\/$/, '')}/reset-password`,
   });
+
+  // Supabase returns delivery and rate-limit failures in the response instead
+  // of throwing. Surface them to the UI so users are not told an email was
+  // sent when the provider rejected it.
+  if (error) {
+    throw new ValidationError(error.message);
+  }
 
   res.status(200).json({ success: true, message: 'Password reset link sent (if email exists)' });
 });
