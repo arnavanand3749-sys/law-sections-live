@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { SignIn, SignUp } from '@clerk/react';
 import { useAuth } from '../context/AuthContext';
@@ -33,11 +33,24 @@ export default function LoginPage() {
   const [forgotMessage, setForgotMessage] = useState('');
   const [useLegacy, setUseLegacy] = useState(false);
 
-  const { login, signup, resetPassword } = useAuth();
+  const { login, signup, resetPassword, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const from = location.state?.from?.pathname || '/';
+
+  useEffect(() => {
+    const emailVerified = new URLSearchParams(location.search).get('emailVerified') === '1';
+    if (!emailVerified || authLoading) return;
+
+    if (user) {
+      navigate(from, { replace: true });
+      return;
+    }
+
+    setIsLogin(true);
+    setForgotMessage('Your email has been verified. Please log in to continue.');
+  }, [authLoading, from, location.search, navigate, user]);
 
   if (clerkEnabled && !useLegacy) {
     return (
