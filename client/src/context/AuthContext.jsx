@@ -357,11 +357,11 @@ export function AuthProvider({ children }) {
     return data;
   };
 
-  const signup = async (fullName, email, password, phone) => {
+  const signup = async (fullName, email, password) => {
     const res = await fetch(`${API_BASE_URL}/auth/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fullName, email, password, phone })
+      body: JSON.stringify({ fullName, email, password })
     });
     const data = await parseJsonSafe(res);
     if (!res.ok || !data.success) {
@@ -416,52 +416,6 @@ export function AuthProvider({ children }) {
     if (updateError) throw new Error(updateError.message);
   };
 
-  const getSupabaseClient = async () => {
-    const client = supabase || await supabasePromise;
-    if (!client) {
-      throw new Error('Phone verification is unavailable. Please try again shortly.');
-    }
-    return client;
-  };
-
-  const sendPhoneOtp = async (phone) => {
-    const client = await getSupabaseClient();
-    const { error } = await client.auth.updateUser({ phone });
-    if (error) throw new Error(error.message);
-  };
-
-  const verifyPhoneOtp = async (phone, token) => {
-    const client = await getSupabaseClient();
-    const { data, error } = await client.auth.verifyOtp({
-      phone,
-      token,
-      type: 'phone_change'
-    });
-    if (error) throw new Error(error.message);
-
-    const accessToken = data.session?.access_token || sessionRef.current?.access_token || localStorage.getItem('token');
-    if (!accessToken) throw new Error('Your session has expired. Please log in and try again.');
-
-    const res = await fetch(`${API_BASE_URL}/auth/me`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${accessToken}`
-      },
-      body: JSON.stringify({ phone })
-    });
-    const profileResult = await parseJsonSafe(res);
-    if (!res.ok || !profileResult.success) {
-      throw new Error(getErrorMessage(profileResult, 'Phone was verified but could not be saved to your profile.'));
-    }
-
-    // The profile is the trusted application record. Clear the temporary
-    // unverified number from Auth metadata once the OTP has been accepted.
-    await client.auth.updateUser({ data: { pending_phone: null } });
-    await fetchProfile(accessToken, { force: true });
-    return profileResult.data?.user;
-  };
-
   const value = {
     user,
     profile,
@@ -475,8 +429,6 @@ export function AuthProvider({ children }) {
     logout,
     resetPassword,
     updatePassword,
-    sendPhoneOtp,
-    verifyPhoneOtp,
     refreshProfile: () => fetchProfile(localStorage.getItem('token'), { force: true })
   };
 

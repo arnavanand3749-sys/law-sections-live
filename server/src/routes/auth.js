@@ -9,8 +9,7 @@ const router = express.Router();
 router.post('/signup', validate([
   body('fullName').notEmpty().withMessage('Full name required'),
   body('email').isEmail().withMessage('Valid email required'),
-  body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
-  body('phone').matches(/^\+[1-9]\d{7,14}$/).withMessage('Valid international phone number required')
+  body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters')
 ]), authController.signup);
 
 router.post('/login', validate([

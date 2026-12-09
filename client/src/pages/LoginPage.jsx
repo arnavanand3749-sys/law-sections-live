@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { SignIn, SignUp } from '@clerk/react';
 import { useAuth } from '../context/AuthContext';
-import { Mail, Lock, User, Phone, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Mail, Lock, User, AlertCircle, ArrowRight } from 'lucide-react';
 
 const clerkEnabled = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 
@@ -24,7 +24,6 @@ export default function LoginPage() {
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
-    phone: '',
     password: '',
     confirmPassword: ''
   });
@@ -32,29 +31,13 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
   const [forgotMessage, setForgotMessage] = useState('');
-  const [showPhoneVerification, setShowPhoneVerification] = useState(false);
-  const [showEmailConfirmation, setShowEmailConfirmation] = useState(false);
-  const [phoneCodeSent, setPhoneCodeSent] = useState(false);
-  const [otp, setOtp] = useState('');
-  const [verificationPhone, setVerificationPhone] = useState('');
   const [useLegacy, setUseLegacy] = useState(false);
 
-  const { login, signup, resetPassword, sendPhoneOtp, verifyPhoneOtp, user } = useAuth();
+  const { login, signup, resetPassword } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const from = location.state?.from?.pathname || '/';
-
-  useEffect(() => {
-    const emailVerified = new URLSearchParams(location.search).get('emailVerified') === '1';
-    const pendingPhone = user?.user_metadata?.pending_phone || localStorage.getItem('lawsections-pending-phone');
-    if (emailVerified && pendingPhone) {
-      setVerificationPhone(pendingPhone);
-      setShowEmailConfirmation(false);
-      setShowPhoneVerification(true);
-      setPhoneCodeSent(false);
-    }
-  }, [location.search, user]);
 
   if (clerkEnabled && !useLegacy) {
     return (
@@ -91,12 +74,8 @@ export default function LoginPage() {
         setLoading(false);
       }
     } else {
-      if (!formData.fullName || !formData.email || !formData.phone || !formData.password || !formData.confirmPassword) {
+      if (!formData.fullName || !formData.email || !formData.password || !formData.confirmPassword) {
         return setError('Please fill in all fields');
-      }
-      const normalizedPhone = formData.phone.replace(/[\s()-]/g, '');
-      if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
-        return setError('Enter your mobile number with country code, for example +919876543210');
       }
       if (formData.password.length < 6) {
         return setError('Password must be at least 6 characters');
@@ -106,47 +85,14 @@ export default function LoginPage() {
       }
       try {
         setLoading(true);
-        await signup(formData.fullName, formData.email, formData.password, normalizedPhone);
-        setVerificationPhone(normalizedPhone);
-        localStorage.setItem('lawsections-pending-phone', normalizedPhone);
-        setShowEmailConfirmation(true);
+        await signup(formData.fullName, formData.email, formData.password);
+        setForgotMessage('Account created. Check your email and confirm your address before logging in.');
+        setIsLogin(true);
       } catch (err) {
         setError(err.response?.data?.error || err.message || 'Failed to sign up');
       } finally {
         setLoading(false);
       }
-    }
-  };
-
-  const handlePhoneVerification = async (e) => {
-    e.preventDefault();
-    setError('');
-    if (!/^\d{6}$/.test(otp)) {
-      return setError('Enter the 6-digit code sent to your phone');
-    }
-    try {
-      setLoading(true);
-      await verifyPhoneOtp(verificationPhone, otp);
-      localStorage.removeItem('lawsections-pending-phone');
-      navigate(from, { replace: true });
-    } catch (err) {
-      setError(err.message || 'The verification code could not be confirmed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const resendPhoneOtp = async () => {
-    try {
-      setLoading(true);
-      setError('');
-      await sendPhoneOtp(verificationPhone);
-      setPhoneCodeSent(true);
-      setForgotMessage('A new verification code has been sent.');
-    } catch (err) {
-      setError(err.message || 'Unable to resend the verification code');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -180,7 +126,7 @@ export default function LoginPage() {
               <span>{error}</span>
             </div>
           )}
-          
+
           {forgotMessage && (
             <div style={{ backgroundColor: 'rgba(52, 211, 153, 0.1)', border: '1px solid var(--accent)', color: 'var(--accent)', padding: '0.75rem 1rem', borderRadius: 'var(--radius)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
               <span>{forgotMessage}</span>
@@ -220,68 +166,6 @@ export default function LoginPage() {
     );
   }
 
-  if (showEmailConfirmation) {
-    return (
-      <div className="container-narrow" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div className="glass-card" style={{ width: '100%', maxWidth: '450px', padding: '2rem', textAlign: 'center' }}>
-          <Mail size={30} style={{ color: 'var(--accent)', marginBottom: '1rem' }} />
-          <h2 style={{ fontSize: '1.75rem', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--serif)', marginTop: 0 }}>Confirm your email</h2>
-          <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6 }}>We sent a confirmation link to <strong>{formData.email}</strong>. Open it first, then we’ll send the SMS verification code to your mobile.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (showPhoneVerification) {
-    return (
-      <div className="container-narrow" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div className="glass-card" style={{ width: '100%', maxWidth: '450px', padding: '2rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', color: 'var(--accent)' }}>
-            <ShieldCheck size={26} />
-            <h2 style={{ fontSize: '1.75rem', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--serif)', margin: 0 }}>Verify your mobile</h2>
-          </div>
-          <p style={{ color: 'var(--text-secondary)', marginTop: 0, marginBottom: '1.5rem' }}>
-            {phoneCodeSent ? `We sent a 6-digit code to ${verificationPhone}. Enter it to verify your number.` : `Your email is confirmed. Send a 6-digit SMS code to ${verificationPhone} to finish signing up.`}
-          </p>
-
-          {error && (
-            <div style={{ backgroundColor: 'rgba(248, 113, 113, 0.1)', border: '1px solid var(--danger)', color: 'var(--danger)', padding: '0.75rem 1rem', borderRadius: 'var(--radius)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
-              <AlertCircle size={18} /><span>{error}</span>
-            </div>
-          )}
-          {forgotMessage && (
-            <div style={{ backgroundColor: 'rgba(52, 211, 153, 0.1)', border: '1px solid var(--accent)', color: 'var(--accent)', padding: '0.75rem 1rem', borderRadius: 'var(--radius)', marginBottom: '1.5rem' }}>{forgotMessage}</div>
-          )}
-
-          {phoneCodeSent && <form onSubmit={handlePhoneVerification}>
-            <div className="form-group">
-              <label>Verification code</label>
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                className="form-input"
-                placeholder="123456"
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                style={{ letterSpacing: '0.35em', textAlign: 'center', fontSize: '1.2rem' }}
-              />
-            </div>
-            <button type="submit" className="btn-pill primary" style={{ width: '100%', justifyContent: 'center', marginTop: '1.5rem' }} disabled={loading}>
-              {loading ? 'Verifying...' : 'Verify mobile'}
-            </button>
-          </form>}
-          <div style={{ marginTop: '1.25rem', textAlign: 'center' }}>
-            <button type="button" onClick={resendPhoneOtp} disabled={loading} className={phoneCodeSent ? '' : 'btn-pill primary'} style={phoneCodeSent ? { background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', textDecoration: 'underline' } : { minWidth: '190px' }}>
-              {loading ? 'Sending...' : (phoneCodeSent ? 'Resend code' : 'Send verification code')}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="container-narrow" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '3rem 1rem' }}>
       <div className="glass-card" style={{ width: '100%', maxWidth: '450px', padding: '0' }}>
@@ -307,6 +191,12 @@ export default function LoginPage() {
             <div style={{ backgroundColor: 'rgba(248, 113, 113, 0.1)', border: '1px solid var(--danger)', color: 'var(--danger)', padding: '0.75rem 1rem', borderRadius: 'var(--radius)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
               <AlertCircle size={18} />
               <span>{error}</span>
+            </div>
+          )}
+
+          {forgotMessage && (
+            <div style={{ backgroundColor: 'rgba(52, 211, 153, 0.1)', border: '1px solid var(--accent)', color: 'var(--accent)', padding: '0.75rem 1rem', borderRadius: 'var(--radius)', marginBottom: '1.5rem' }}>
+              {forgotMessage}
             </div>
           )}
 
@@ -345,25 +235,6 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {!isLogin && (
-              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-                <label>Mobile Number</label>
-                <div style={{ position: 'relative' }}>
-                  <Phone size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                  <input
-                    type="tel"
-                    name="phone"
-                    className="form-input"
-                    placeholder="+919876543210"
-                    style={{ paddingLeft: '2.75rem' }}
-                    value={formData.phone}
-                    onChange={handleInputChange}
-                  />
-                </div>
-                <small style={{ display: 'block', marginTop: '0.4rem', color: 'var(--text-muted)' }}>Include your country code. We’ll send a verification code by SMS.</small>
-              </div>
-            )}
-            
             <div className="form-group" style={{ marginBottom: '0.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <label>Password</label>

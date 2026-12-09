@@ -10,9 +10,9 @@ const getAnonClient = () => createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY
 });
 
 export const signup = asyncHandler(async (req, res) => {
-  const { fullName, email, password, phone } = req.body;
-  if (!fullName || !email || !password || !phone) {
-    throw new ValidationError('Please provide full name, email, password, and phone number');
+  const { fullName, email, password } = req.body;
+  if (!fullName || !email || !password) {
+    throw new ValidationError('Please provide full name, email, and password');
   }
 
   const normalizedEmail = email.trim().toLowerCase();
@@ -40,10 +40,7 @@ export const signup = asyncHandler(async (req, res) => {
     email: normalizedEmail,
     password,
     options: {
-      // This is deliberately stored outside the public profile until the SMS
-      // OTP succeeds. It lets the same signup continue securely after the
-      // user opens their email confirmation link on another device.
-      data: { full_name: fullName, pending_phone: phone },
+      data: { full_name: fullName },
       emailRedirectTo: `${clientUrl}/login?emailVerified=1`
     }
   });
